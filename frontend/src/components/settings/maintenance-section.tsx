@@ -3,7 +3,7 @@ import { Fragment } from 'react'
 import { toast } from 'sonner'
 import { Spec, SpecGrid } from '@/components/app/figure'
 import { Button } from '@/components/ui/button'
-import { compact, duration } from '@/lib/format'
+import { compact, count, duration } from '@/lib/format'
 import { useI18n } from '@/lib/i18n'
 import { useStatus } from '@/lib/queries'
 import { useResetStats, useSettings, useVersion } from '@/lib/queries.settings'
@@ -93,7 +93,7 @@ export function ResetStatsCard() {
         <SpecGrid className="grid-cols-3 sm:gap-x-10">
           <Spec label={t('settings.statRequests')}>{s ? compact(s.totalRequests) : '–'}</Spec>
           <Spec label={t('settings.statTokens')}>{s ? compact(s.totalTokens) : '–'}</Spec>
-          <Spec label={t('settings.statCredits')}>{s ? s.totalCredits.toLocaleString(undefined, { maximumFractionDigits: 2 }) : '–'}</Spec>
+          <Spec label={t('settings.statCredits')}>{s ? count(s.totalCredits, { maximumFractionDigits: 2 }) : '–'}</Spec>
         </SpecGrid>
         <Button
           variant="outline"

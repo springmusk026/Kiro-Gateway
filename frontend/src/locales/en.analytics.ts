@@ -114,7 +114,7 @@ export const analyticsEn = {
   'analytics.col.credits': 'Credits',
   'analytics.col.p50': 'p50',
   'analytics.col.p95': 'p95',
-  'analytics.col.ttfb': 'TTFB',
+  'analytics.col.ttfb': 'First token',
   'analytics.col.attempts': 'Attempts',
   'analytics.col.lastSeen': 'Last seen',
   'analytics.col.output': 'Output',

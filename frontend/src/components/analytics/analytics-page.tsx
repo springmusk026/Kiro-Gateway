@@ -77,8 +77,8 @@ export function AnalyticsPage() {
     return () => clearInterval(id)
   }, [])
 
-  const setSearch = (patch: Partial<typeof search>) =>
-    navigate({ search: (prev) => ({ ...prev, ...patch }), replace: true, resetScroll: false })
+  const setSearch = (patch: Partial<typeof search>, replace = true) =>
+    navigate({ search: (prev) => ({ ...prev, ...patch }), replace, resetScroll: false })
   const onRange = (r: AnalyticsRange) => {
     storeRange(r)
     setSearch({ range: r })
@@ -194,7 +194,8 @@ export function AnalyticsPage() {
           />
           <SpeedSection report={data} rows={rows} />
           <CostSection report={data} />
-          <BreakdownSection report={data} onFilter={onFilter} />
+          {/* Going into a row of the breakdown is a step that Back undoes. */}
+          <BreakdownSection report={data} onFilter={(dim, key) => setSearch({ [dim]: key }, false)} />
           <Heatmap cells={data.heatmap ?? []} tz={tz} />
           <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
             <ErrorsCard errors={data.errors ?? []} total={data.summary.requests} />

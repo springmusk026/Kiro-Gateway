@@ -6,12 +6,13 @@ import { Figure, Meter } from '@/components/app/figure'
 import { TextLink } from '@/components/app/text-link'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { count } from '@/lib/format'
 import { useI18n } from '@/lib/i18n'
 import { useBudgets, useSaveBudgets, useTestAlertWebhook, type DailyUsage } from '@/lib/queries.cost'
 import { cn } from '@/lib/utils'
 import { SectionCard, SettingRow, SettingRows, describedBy, runSave, useDraft } from './section-card'
 
-const fmt = (n: number) => n.toLocaleString(undefined, { maximumFractionDigits: 2 })
+const fmt = (n: number) => count(n, { maximumFractionDigits: 2 })
 const percent = (n: number) => Math.round(n * 100) + '%'
 const NUM = /^\d*\.?\d+$/
 /** Where the server starts to warn about a cap (proxy/cost_controls.go). */

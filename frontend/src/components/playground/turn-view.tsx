@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useCopy } from '@/hooks/use-copy'
+import { count } from '@/lib/format'
 import { useI18n } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 import { Markdown } from './markdown'
@@ -105,7 +106,7 @@ function ReplyFooter({ turn, onRetry }: { turn: Turn; onRetry?: () => void }) {
     m && seconds(m.total),
     m?.ttft != null && t('playground.ttft', { s: seconds(m.ttft) }),
     !!m?.output && m.total > 0 && t('playground.tps', { n: Math.round(m.output / (m.total / 1000)) }),
-    (!!m?.input || !!m?.output) && t('playground.tokens', { in: (m.input ?? 0).toLocaleString(), out: (m.output ?? 0).toLocaleString() }),
+    (!!m?.input || !!m?.output) && t('playground.tokens', { in: count(m.input ?? 0), out: count(m.output ?? 0) }),
   ].filter(Boolean)
   if (!content && !facts.length) return null
   return (

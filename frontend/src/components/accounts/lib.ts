@@ -1,5 +1,6 @@
 import { useCallback, useSyncExternalStore } from 'react'
 import { ApiError } from '@/lib/api'
+import { count } from '@/lib/format'
 import type { ExportAccount } from '@/lib/queries.accounts'
 import type { PoolUsage } from '@/lib/queries.cost'
 import type { Account, AccountFull, CredentialImport } from '@/lib/types'
@@ -176,14 +177,14 @@ export function creditTotals(a: Account) {
   return { used, limit, left: Math.max(0, limit - used) }
 }
 
-export type PoolTotals = Pick<PoolUsage, 'withLimit' | 'used' | 'limit' | 'remaining' | 'ratio' | 'nextResetDay'>
+export type PoolTotals = Pick<PoolUsage, 'withLimit' | 'used' | 'limit' | 'remaining' | 'nextResetDay'>
 
 /**
  * Pool totals from the loaded accounts, the same sum the gateway reports in
  * /budgets minus its local estimate. Shown until that answer has caught up.
  */
 export function poolTotals(accounts: Account[]): PoolTotals {
-  const out: PoolTotals = { withLimit: 0, used: 0, limit: 0, remaining: 0, ratio: 0, nextResetDay: '' }
+  const out: PoolTotals = { withLimit: 0, used: 0, limit: 0, remaining: 0, nextResetDay: '' }
   for (const a of accounts) {
     if (!a.enabled || isBanned(a)) continue
     const { used, limit, left } = creditTotals(a)
@@ -194,13 +195,12 @@ export function poolTotals(accounts: Account[]): PoolTotals {
     out.remaining += left
     if (a.nextResetDate && (!out.nextResetDay || a.nextResetDate < out.nextResetDay)) out.nextResetDay = a.nextResetDate
   }
-  if (out.limit > 0) out.ratio = out.used / out.limit
   return out
 }
 
 /** Whole credits from 100 up, one decimal below. */
 export const creditCount = (n: number) =>
-  n.toLocaleString(undefined, { maximumFractionDigits: Math.abs(n) >= 100 ? 0 : 1 })
+  count(n, { maximumFractionDigits: Math.abs(n) >= 100 ? 0 : 1 })
 
 /** "2027-01-01" in the reader's language. Anything else is returned as it came. */
 export function calendarDay(s: string, lang: string): string {

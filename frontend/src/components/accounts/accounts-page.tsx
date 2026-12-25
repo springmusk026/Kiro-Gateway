@@ -13,7 +13,7 @@ import {
   Search,
   SearchX,
 } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { toast } from 'sonner'
 import { EmptyState } from '@/components/app/empty-state'
 import { PageHeader } from '@/components/app/page-header'
@@ -98,6 +98,34 @@ function PageSkeleton() {
   )
 }
 
+/**
+ * The bulk toolbar goes with the selection and takes the focus along. Hands it
+ * to the list: "select all" or the first row, else the search field, else the
+ * first button.
+ */
+function useFocusAfterSelection(page: RefObject<HTMLElement | null>, selecting: boolean) {
+  const was = useRef(false)
+  useEffect(() => {
+    if (selecting) {
+      was.current = true
+      return
+    }
+    if (!was.current) return
+    was.current = false
+    const move = () => {
+      if (document.activeElement !== document.body) return
+      for (const target of ['[role="checkbox"]', 'input', 'button']) {
+        const el = [...(page.current?.querySelectorAll<HTMLElement>(target) ?? [])].find((e) => e.offsetParent)
+        if (el) return el.focus({ preventScroll: true })
+      }
+    }
+    move()
+    // Once more for a confirmation that still held the focus while it closed.
+    const again = setTimeout(move, 250)
+    return () => clearTimeout(again)
+  }, [page, selecting])
+}
+
 export function AccountsPage() {
   const { t, lang } = useI18n()
   const qc = useQueryClient()
@@ -147,6 +175,9 @@ export function AccountsPage() {
       return n.size === s.size ? s : n
     })
   }, [byId])
+
+  const page = useRef<HTMLDivElement>(null)
+  useFocusAfterSelection(page, selected.size > 0)
 
   useEffect(() => {
     if (!highlight.size) return
@@ -222,7 +253,7 @@ export function AccountsPage() {
 
   return (
     <AccountActionsProvider openDetail={openDetail} openTest={openTest}>
-      <div className={cn('space-y-6', selected.size > 0 && 'pb-20')}>
+      <div ref={page} className={cn('space-y-6', selected.size > 0 && 'pb-20')}>
         <PageHeader
           title={t('nav.accounts')}
           description={t('page.accounts')}
@@ -231,7 +262,7 @@ export function AccountsPage() {
               <Tooltip>
                 <TooltipTrigger asChild>
                   <Button
-                    variant="ghost"
+                    variant="outline"
                     size="icon"
                     onClick={() => setPrivacy(!privacy)}
                     aria-pressed={privacy}
@@ -373,6 +404,7 @@ export function AccountsPage() {
 
       <BatchBar
         accounts={accounts.filter((a) => selected.has(a.id))}
+        shownIds={visibleIds}
         onClear={() => setSelected(new Set())}
         onExport={() => setExportState({ open: true, ids: [...selected] })}
       />

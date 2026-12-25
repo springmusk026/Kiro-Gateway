@@ -115,3 +115,12 @@ export async function copyToClipboard(text: string): Promise<boolean> {
     return ok
   }
 }
+
+/**
+ * A whole number or a figure with fixed decimals, grouped the same way in every
+ * language ("2,495"), so it can stand next to compact(), fixed() and usd().
+ * Dates do follow the language; numbers mixed in one row must not.
+ */
+export function count(n: number, options?: Intl.NumberFormatOptions): string {
+  return n.toLocaleString('en-US', options)
+}

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import type { CatalogModel } from '@/lib/types'
 import type { ChatMessage, ChatParams, Protocol } from './stream'
 
 export interface Prefs {
@@ -51,5 +52,17 @@ export function usePrefs(model?: string) {
   const set: SetPref = (key, value) => setPrefs((p) => ({ ...p, [key]: value }))
   return { prefs, set, setPrefs }
 }
+
+const FALLBACK_LEVELS = ['low', 'medium', 'high']
+
+/** The reasoning efforts to choose from; "auto" leaves it to the model. */
+export const effortOptions = (model?: CatalogModel) => ['auto', ...(model?.effortLevels?.length ? model.effortLevels : FALLBACK_LEVELS)]
+
+/** The settings as `model` accepts them. The stored ones stay as they are, for a switch back to a model that allows more. */
+export const resolvePrefs = (prefs: Prefs, model?: CatalogModel): Prefs => ({
+  ...prefs,
+  effort: effortOptions(model).includes(prefs.effort) ? prefs.effort : 'auto',
+  maxTokens: Math.min(prefs.maxTokens, model?.maxOutputTokens || Infinity),
+})
 
 export const chatParams = (prefs: Prefs, messages: ChatMessage[]): ChatParams => ({ ...prefs, messages })

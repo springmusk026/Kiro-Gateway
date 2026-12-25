@@ -1,5 +1,5 @@
 import { Skeleton } from '@/components/ui/skeleton'
-import { compact, percent } from '@/lib/format'
+import { compact, count, percent } from '@/lib/format'
 import { useI18n } from '@/lib/i18n'
 import { useUsageSeries } from '@/lib/queries.history'
 import type { RequestRecord } from '@/lib/types'
@@ -24,15 +24,15 @@ export interface LogTotals {
  * `byStatus`: the filters leave one status only, so a success rate says nothing.
  */
 export function SummaryLine({ totals, matching, byStatus }: { totals: LogTotals | null; matching?: string; byStatus?: boolean }) {
-  const { t, lang } = useI18n()
+  const { t } = useI18n()
   if (!totals) return <Skeleton className="mx-4 my-3 h-5 w-2/3" />
   const finished = totals.successes + totals.errors
   const items: ([string, string, string?] | false)[] = [
-    !matching && [t('logs.sumRequests'), totals.requests.toLocaleString(lang)],
+    !matching && [t('logs.sumRequests'), count(totals.requests)],
     !byStatus && finished > 0 && [
       t('logs.sumSuccess'),
       percent(totals.successes, finished),
-      totals.errors ? t('logs.h.sumErrors', { n: totals.errors.toLocaleString(lang) }) : undefined,
+      totals.errors ? t('logs.h.sumErrors', { n: count(totals.errors) }) : undefined,
     ],
     totals.latency > 0 && [t('logs.sumLatency'), fmtMs(totals.latency)],
     [
@@ -40,7 +40,7 @@ export function SummaryLine({ totals, matching, byStatus }: { totals: LogTotals 
       compact(totals.tokens),
       totals.input !== undefined && !matching ? t('logs.h.sumInOut', { in: compact(totals.input), out: compact(totals.output) }) : undefined,
     ],
-    [t('logs.sumCredits'), totals.credits.toLocaleString(lang, { maximumFractionDigits: totals.credits < 100 ? 2 : 0 })],
+    [t('logs.sumCredits'), count(totals.credits, { maximumFractionDigits: totals.credits < 100 ? 2 : 0 })],
   ]
   return (
     <div className="flex flex-wrap items-baseline gap-x-7 gap-y-1.5 border-b px-4 py-3 text-[13px]">
@@ -71,6 +71,8 @@ export function SummaryLine({ totals, matching, byStatus }: { totals: LogTotals 
 export function HistorySummary({ rows, narrowed, byStatus, usageHours, total, loading }: { rows: RequestRecord[]; narrowed: boolean; byStatus: boolean; usageHours: number; total?: string; loading: boolean }) {
   const series = useUsageSeries(usageHours, usageHours <= 48 ? 3600 : 86400, { enabled: !narrowed, refetchInterval: 15_000 })
   if (loading || (!narrowed && series.isLoading)) return <SummaryLine totals={null} />
+  // The totals could not be loaded: no line rather than zeros above a full table.
+  if (!narrowed && !series.data) return null
   const sum = { requests: 0, successes: 0, errors: 0, input: 0, output: 0, credits: 0, latency: 0 }
   let timed = 0
   if (narrowed) {
@@ -102,6 +104,6 @@ export function HistorySummary({ rows, narrowed, byStatus, usageHours, total, lo
       }
     }
   }
-  const partial = narrowed && total !== undefined && total !== rows.length.toLocaleString()
+  const partial = narrowed && total !== undefined && total !== count(rows.length)
   return <SummaryLine totals={{ ...sum, tokens: sum.input + sum.output, latency: timed ? sum.latency / timed : 0 }} matching={partial ? total : undefined} byStatus={byStatus} />
 }

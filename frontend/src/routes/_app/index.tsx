@@ -16,7 +16,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
-import { compact } from '@/lib/format'
+import { compact, count } from '@/lib/format'
 import { useI18n } from '@/lib/i18n'
 import { useLogs, useModels, useStatus } from '@/lib/queries'
 import { useStorageInfo, useUsageSeries } from '@/lib/queries.history'
@@ -39,16 +39,22 @@ function readRange(): OverviewRange {
   return '24h'
 }
 
-/** The last 24 hours from the database, or lifetime totals without one. */
-function useHeadline(db: boolean, avgLatency: number) {
+/**
+ * The last 24 hours from the database, or lifetime totals without one (or when
+ * the history cannot be read). `day` says which. Null until it is known whether
+ * there is a database, so the totals never flash before the day's numbers.
+ */
+function useHeadline(db: boolean | undefined, avgLatency: number) {
   const { data: status } = useStatus()
   const { hours, bucket } = OVERVIEW_RANGES['24h']
-  const series = useUsageSeries(hours, bucket, { enabled: db })
+  const series = useUsageSeries(hours, bucket, { enabled: !!db })
   const points = series.data?.points
+  const failed = series.isError
   return useMemo(() => {
-    if (!status) return null
-    if (!db) {
+    if (!status || db === undefined) return null
+    if (!db || (failed && !points)) {
       return {
+        day: false,
         requests: status.totalRequests,
         errors: status.failedRequests,
         cancelled: 0,
@@ -70,8 +76,10 @@ function useHeadline(db: boolean, avgLatency: number) {
       sum.latency += p.avgLatencyMs * ok
       sum.ok += ok
     }
-    return { ...sum, latency: sum.ok ? sum.latency / sum.ok : 0, shape: points.map((p) => p.requests) }
-  }, [status, db, points, avgLatency])
+    // The hour that has just begun would end the skyline in a cliff.
+    const whole = points.length > 2 ? points.slice(0, -1) : points
+    return { ...sum, day: true, latency: sum.ok ? sum.latency / sum.ok : 0, shape: whole.map((p) => p.requests) }
+  }, [status, db, points, failed, avgLatency])
 }
 
 function OverviewPage() {
@@ -79,8 +87,8 @@ function OverviewPage() {
   const { data: status } = useStatus()
   const { data: logs = [] } = useLogs(10_000)
   const { data: catalog } = useModels()
-  const { data: storage } = useStorageInfo()
-  const db = !!storage?.database
+  const storage = useStorageInfo()
+  const db = storage.isLoading ? undefined : !!storage.data?.database
   const [range, setRange] = useState<OverviewRange>(() => readRange())
   const changeRange = (v: OverviewRange) => {
     setRange(v)
@@ -145,14 +153,14 @@ function OverviewPage() {
           {!now || !status ? (
             <Skeleton className="h-[62px] w-full" />
           ) : (
-            <div className="flex flex-col gap-x-8 gap-y-5 lg:flex-row lg:items-center">
+            <div className="flex flex-col gap-x-8 gap-y-5 xl:flex-row xl:items-center">
               <Figure
                 className="shrink-0"
                 size="lg"
-                label={db ? t('overview.requestsDay') : t('overview.requestsAll')}
-                value={now.requests.toLocaleString()}
+                label={now.day ? t('overview.requestsDay') : t('overview.requestsAll')}
+                value={count(now.requests)}
               />
-              <SpecGrid className="flex-1 grid-cols-2 border-border sm:grid-cols-[repeat(5,auto)] sm:gap-x-4 lg:border-l lg:pl-8">
+              <SpecGrid className="flex-1 grid-cols-2 border-border sm:grid-cols-[repeat(5,auto)] sm:gap-x-4 xl:border-l xl:pl-8">
                 <Spec label={t('overview.successRate')} tone={rateTone}>
                   {rate === null ? '—' : rate.toFixed(1) + '%'}
                 </Spec>
@@ -190,8 +198,8 @@ function OverviewPage() {
         <Card className="min-w-0">
           <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3">
             <div className="space-y-1">
-              <CardTitle>{t('overview.traffic')}</CardTitle>
-              <CardDescription>{db ? t(`overview.u.trafficHint.${range}` as const) : t('overview.trafficHint')}</CardDescription>
+              <CardTitle as="h2">{t('overview.traffic')}</CardTitle>
+              <CardDescription>{db === false ? t('overview.trafficHint') : t(`overview.u.trafficHint.${range}` as const)}</CardDescription>
             </div>
             {db && (
               <ToggleGroup type="single" value={range} onValueChange={(v) => v && changeRange(v as OverviewRange)} aria-label={t('overview.u.range')}>
@@ -203,21 +211,23 @@ function OverviewPage() {
               </ToggleGroup>
             )}
           </CardHeader>
-          <CardContent>{db ? <UsageChart range={range} /> : <TrafficChart logs={logs} />}</CardContent>
+          <CardContent>{db === undefined ? <Skeleton className="h-64 w-full" /> : db ? <UsageChart range={range} /> : <TrafficChart logs={logs} />}</CardContent>
         </Card>
         <Card className="min-w-0">
           <CardHeader>
-            <CardTitle>{db ? t('overview.u.breakdown') : t('overview.topModels')}</CardTitle>
-            <CardDescription>{db ? t(`overview.u.breakdownHint.${range}` as const) : t('overview.topModelsHint')}</CardDescription>
+            <CardTitle as="h2">{db === false ? t('overview.topModels') : t('overview.u.breakdown')}</CardTitle>
+            <CardDescription>{db === false ? t('overview.topModelsHint') : t(`overview.u.breakdownHint.${range}` as const)}</CardDescription>
           </CardHeader>
-          <CardContent>{db ? <UsageBreakdown hours={OVERVIEW_RANGES[range].hours} /> : <TopModels logs={logs} />}</CardContent>
+          <CardContent>
+            {db === undefined ? <Skeleton className="h-64 w-full" /> : db ? <UsageBreakdown hours={OVERVIEW_RANGES[range].hours} /> : <TopModels logs={logs} />}
+          </CardContent>
         </Card>
       </div>
 
       <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
         <Card className="min-w-0">
           <CardHeader className="flex flex-row items-center justify-between gap-2">
-            <CardTitle>{t('overview.recent')}</CardTitle>
+            <CardTitle as="h2">{t('overview.recent')}</CardTitle>
             <TextLink to="/logs">{t('overview.viewAll')}</TextLink>
           </CardHeader>
           <CardContent>

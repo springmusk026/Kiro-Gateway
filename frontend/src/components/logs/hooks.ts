@@ -1,8 +1,10 @@
+import { getRouteApi } from '@tanstack/react-router'
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { maskEmail } from '@/lib/format'
 import { useAccountLookup, useApiKeys } from '@/lib/queries.settings'
 import type { RequestRecord } from '@/lib/types'
 import { readLocal, writeLocal } from './history-bits'
+import type { LogsSearch } from './search'
 
 const LIVE_KEY = 'kiro_logs_live'
 
@@ -15,13 +17,48 @@ export function useLive() {
   return [live, setLive] as const
 }
 
-export function useDebounced<T>(value: T, ms: number) {
-  const [v, setV] = useState(value)
+const route = getRouteApi('/_app/logs')
+
+/** What the URL says about the page, and a way to change parts of it without a new history entry. */
+export function useLogsSearch() {
+  const search = route.useSearch()
+  const navigate = route.useNavigate()
+  const update = (patch: LogsSearch) => void navigate({ search: (prev) => ({ ...prev, ...patch }), replace: true, resetScroll: false })
+  return { search, update }
+}
+
+/** The text of a search field that is kept in the URL, written there once typing pauses. */
+export function useSearchText(param: 'q' | 'conversationQ' | 'auditQ') {
+  const { search, update } = useLogsSearch()
+  const value = search[param] ?? ''
+  const [text, setText] = useState(value)
+  const synced = useRef(value)
+  // Changed from outside: Back, a link to the page, or "Clear filters".
   useEffect(() => {
-    const id = setTimeout(() => setV(value), ms)
+    if (value === synced.current) return
+    synced.current = value
+    setText(value)
+  }, [value])
+  useEffect(() => {
+    const next = text.trim()
+    if (next === synced.current) return
+    const id = setTimeout(() => {
+      synced.current = next
+      update({ [param]: next || undefined })
+    }, 300)
     return () => clearTimeout(id)
-  }, [value, ms])
-  return v
+  }, [text])
+  return [text, setText] as const
+}
+
+/** The filters `ids` from the URL, where a filter that is not set reads `all`. */
+export function useUrlFilters<K extends 'status' | 'model' | 'account' | 'apiKey' | 'endpoint' | 'errorType'>(ids: readonly K[]) {
+  const { search, update } = useLogsSearch()
+  const values = Object.fromEntries(ids.map((id) => [id, search[id] ?? 'all'])) as Record<K, string>
+  const setValue = (id: string, v: string) => update({ [id]: v === 'all' ? undefined : v })
+  /** Removes them all, and the search with them. */
+  const clear = () => update({ q: undefined, ...Object.fromEntries(ids.map((id) => [id, undefined])) })
+  return { values, setValue, clear }
 }
 
 const PHONE = '(max-width: 639px)'
@@ -72,13 +109,19 @@ export function useFresh(keys: string[] | undefined, scope: string) {
     if (!keys) return
     const prev = known.current
     known.current = { scope, keys: new Set(keys) }
-    if (!prev || prev.scope !== scope) return
+    if (!prev || prev.scope !== scope) {
+      setFresh(new Set())
+      return
+    }
     const added = keys.filter((k) => !prev.keys.has(k))
-    if (!added.length) return
-    setFresh(new Set(added))
+    if (added.length) setFresh(new Set(added))
+  }, [keys, scope])
+  // On its own, so that a refresh without news does not cancel the end of the highlight.
+  useEffect(() => {
+    if (!fresh.size) return
     const id = setTimeout(() => setFresh(new Set()), 2600)
     return () => clearTimeout(id)
-  }, [keys, scope])
+  }, [fresh])
   return fresh
 }
 

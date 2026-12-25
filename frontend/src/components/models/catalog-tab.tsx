@@ -76,7 +76,7 @@ export function CatalogTab() {
       <Card className="gap-0 overflow-hidden py-0">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-3 border-b p-4">
           <div className="relative min-w-0 flex-1 basis-full sm:max-w-sm sm:basis-56">
-            <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               ref={search}
               type="search"
@@ -84,7 +84,7 @@ export function CatalogTab() {
               onChange={(e) => setQ(e.target.value)}
               placeholder={t('models.search')}
               aria-label={t('models.search')}
-              className="pl-9"
+              className="h-9 rounded-full border-border pl-10 text-[13px]"
             />
           </div>
           <ToggleGroup type="single" value={filter} onValueChange={(v) => v && setFilter(v as Filter)} aria-label={t('models.filterLabel')}>

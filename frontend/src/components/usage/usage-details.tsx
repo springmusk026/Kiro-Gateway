@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { RuleList, RuleRow, Spec, SpecGrid, Tile } from '@/components/app/figure'
-import { fmtCount, fmtCredits } from '@/components/keys/usage-meter'
-import { compact, dateTime } from '@/lib/format'
+import { fmtCredits } from '@/components/keys/usage-meter'
+import { compact, count, dateTime } from '@/lib/format'
 import { useI18n } from '@/lib/i18n'
 import { DailyChart } from './daily-chart'
 import { RecentRequests } from './recent-requests'
@@ -48,7 +48,7 @@ function Totals({ data: { today, period, history } }: { data: KeyUsage }) {
         <Spec label={t('usage.credits')}>{fmtCredits(today.credits)}</Spec>
         {history && (
           <>
-            <Spec label={t('usage.requests')}>{fmtCount(today.requests)}</Spec>
+            <Spec label={t('usage.requests')}>{count(today.requests)}</Spec>
             <Spec label={t('usage.tokensIn')}>{compact(today.inputTokens)}</Spec>
             <Spec label={t('usage.tokensOut')}>{compact(today.outputTokens)}</Spec>
           </>
@@ -56,7 +56,7 @@ function Totals({ data: { today, period, history } }: { data: KeyUsage }) {
       </Group>
       <Group title={t('usage.period')} className="border-t pt-5">
         <Spec label={t('usage.credits')}>{fmtCredits(period.credits)}</Spec>
-        <Spec label={t('usage.requests')}>{fmtCount(period.requests)}</Spec>
+        <Spec label={t('usage.requests')}>{count(period.requests)}</Spec>
         <Spec label={t('usage.tokens')}>{compact(period.tokens)}</Spec>
       </Group>
     </Tile>
@@ -75,7 +75,7 @@ function Group({ title, className, children }: { title: string; className?: stri
 function AboutKey({ data: { key, limits, timeZone } }: { data: KeyUsage }) {
   const { t, lang } = useI18n()
   const models = limits.allowedModels ?? []
-  const limit = (n: number) => (n > 0 ? fmtCount(n) : t('usage.unlimited'))
+  const limit = (n: number) => (n > 0 ? count(n) : t('usage.unlimited'))
   return (
     <section className="px-5 lg:px-0">
       <h2 className="mb-3 text-base leading-tight">{t('usage.about')}</h2>

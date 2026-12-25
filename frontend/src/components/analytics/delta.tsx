@@ -1,5 +1,6 @@
 import { ArrowDownRight, ArrowUpRight, Minus } from 'lucide-react'
 import { createContext, use } from 'react'
+import { count } from '@/lib/format'
 import { useI18n } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 import { change } from './lib'
@@ -30,7 +31,7 @@ export function Delta({ cur, prev, watch, points, className }: { cur: number; pr
   }
   const up = v > 0
   const size = Math.abs(v * 100)
-  const text = points ? `${size.toFixed(1)} pp` : `${size >= 100 ? Math.round(size).toLocaleString() : size.toFixed(1)}%`
+  const text = points ? `${size.toFixed(1)} pp` : `${size >= 100 ? count(Math.round(size)) : size.toFixed(1)}%`
   const notable = watch === (up ? 'up' : 'down') && Math.abs(v) >= (points ? 0.01 : 0.1)
   const Icon = up ? ArrowUpRight : ArrowDownRight
   return (

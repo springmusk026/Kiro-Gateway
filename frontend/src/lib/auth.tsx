@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { useNavigate } from '@tanstack/react-router'
+import { useNavigate, useRouter } from '@tanstack/react-router'
 import { createContext, useCallback, useContext, useEffect, useRef, type ReactNode } from 'react'
 import { createSession, deleteSession, markSignedOut } from './api'
 
@@ -30,13 +30,18 @@ export async function signIn(pw: string, remember: boolean): Promise<LoginResult
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const navigate = useNavigate()
+  const router = useRouter()
   const qc = useQueryClient()
   // Session already gone (401): clear local state only.
-  const signedOut = useCallback(() => {
-    markSignedOut()
-    qc.clear()
-    navigate({ to: '/login' })
-  }, [navigate, qc])
+  const signedOut = useCallback(
+    (resume: boolean) => {
+      markSignedOut()
+      qc.clear()
+      const { href, pathname } = router.latestLocation
+      navigate({ to: '/login', search: resume && pathname !== '/' && pathname !== '/login' ? { redirect: href } : {} })
+    },
+    [navigate, qc, router],
+  )
   const guard = useRef<Guard | null>(null)
   const setGuard = useCallback((g: Guard | null) => {
     guard.current = g
@@ -45,12 +50,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const logout = useCallback(async () => {
     if (guard.current && !(await guard.current())) return
     await deleteSession().catch(() => {})
-    signedOut()
+    signedOut(false)
   }, [signedOut])
   const login = useCallback((pw: string, remember: boolean) => signIn(pw, remember), [])
   useEffect(() => {
-    window.addEventListener('kiro:unauthorized', signedOut)
-    return () => window.removeEventListener('kiro:unauthorized', signedOut)
+    // The session ended by itself: come back to the same page after signing in.
+    const onEnded = () => signedOut(true)
+    window.addEventListener('kiro:unauthorized', onEnded)
+    return () => window.removeEventListener('kiro:unauthorized', onEnded)
   }, [signedOut])
   return <Ctx.Provider value={{ login, logout, setGuard }}>{children}</Ctx.Provider>
 }

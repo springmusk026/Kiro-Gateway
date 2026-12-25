@@ -7,10 +7,10 @@ import { Slider } from '@/components/ui/slider'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
-import { compact, usdRate } from '@/lib/format'
+import { compact, count, usdRate } from '@/lib/format'
 import { useI18n } from '@/lib/i18n'
 import type { CatalogModel } from '@/lib/types'
-import { FORMATS, PATHS, type Prefs, type SetPref } from './prefs'
+import { effortOptions, FORMATS, PATHS, type Prefs, type SetPref } from './prefs'
 import type { Protocol } from './stream'
 
 /** Everything about the next request, in three groups. The model itself is picked in the composer. */
@@ -30,7 +30,7 @@ export function SettingsPanel({ prefs, set, model }: { prefs: Prefs; set: SetPre
             {t('playground.thinkingHint')}
           </p>
         </div>
-        {prefs.thinking && <EffortSelect id={`${id}-effort`} value={prefs.effort} levels={model?.effortLevels} onChange={(v) => set('effort', v)} />}
+        {prefs.thinking && <EffortSelect id={`${id}-effort`} value={prefs.effort} options={effortOptions(model)} onChange={(v) => set('effort', v)} />}
       </Group>
 
       <Group title={t('playground.behaviour')}>
@@ -104,15 +104,12 @@ function ModelFacts({ model }: { model: CatalogModel }) {
   )
 }
 
-const FALLBACK_LEVELS = ['low', 'medium', 'high']
-
-function EffortSelect({ id, value, levels, onChange }: { id: string; value: string; levels?: string[]; onChange: (v: string) => void }) {
+function EffortSelect({ id, value, options, onChange }: { id: string; value: string; options: string[]; onChange: (v: string) => void }) {
   const { t } = useI18n()
-  const options = ['auto', ...(levels?.length ? levels : FALLBACK_LEVELS)]
   return (
     <div className="flex items-center justify-between gap-4 animate-panel-in">
       <Label htmlFor={id}>{t('playground.effort')}</Label>
-      <Select value={options.includes(value) ? value : 'auto'} onValueChange={onChange}>
+      <Select value={value} onValueChange={onChange}>
         <SelectTrigger id={id} size="pill" className="w-32">
           <SelectValue />
         </SelectTrigger>
@@ -130,7 +127,7 @@ function EffortSelect({ id, value, levels, onChange }: { id: string; value: stri
 
 /** May be empty while typing; what is sent stays between 1 and the model's limit. */
 function TokensField({ id, value, max, onChange }: { id: string; value: number; max?: number; onChange: (v: number) => void }) {
-  const { t, lang } = useI18n()
+  const { t } = useI18n()
   const [draft, setDraft] = useState<string | null>(null)
   const over = !!max && Number(draft ?? value) > max
   return (
@@ -157,7 +154,7 @@ function TokensField({ id, value, max, onChange }: { id: string; value: number; 
       </div>
       {over && (
         <p id={`${id}-limit`} role="status" className="mt-1.5 text-right text-xs text-destructive">
-          {t('playground.tokensLimit', { n: max.toLocaleString(lang) })}
+          {t('playground.tokensLimit', { n: count(max) })}
         </p>
       )}
     </div>

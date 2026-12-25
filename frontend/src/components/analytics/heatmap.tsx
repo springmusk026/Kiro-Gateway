@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { SectionTitle, Tile } from '@/components/app/figure'
+import { count } from '@/lib/format'
 import { useI18n } from '@/lib/i18n'
 import type { AnalyticsHeatCell } from '@/lib/types'
 
@@ -48,7 +49,7 @@ export function Heatmap({ cells, tz }: { cells: AnalyticsHeatCell[]; tz: string 
               <span key={s} className="size-3 rounded-[3px]" style={{ background: shade(0.2 + 0.8 * s) }} aria-hidden />
             ))}
             <span>{t('analytics.more')}</span>
-            {max > 0 && <span className="ml-2 tabular">{t('analytics.peak', { n: max.toLocaleString() })}</span>}
+            {max > 0 && <span className="ml-2 tabular">{t('analytics.peak', { n: count(max) })}</span>}
           </div>
         }
       />
@@ -106,10 +107,10 @@ export function Heatmap({ cells, tz }: { cells: AnalyticsHeatCell[]; tz: string 
               {dayName[hover.w]} {pad(hover.h)}:00–{pad(hover.h)}:59
             </p>
             <p>
-              <span className="font-medium">{(hovered?.requests ?? 0).toLocaleString()}</span>{' '}
+              <span className="font-medium">{count(hovered?.requests ?? 0)}</span>{' '}
               <span className="text-muted-foreground">{t('analytics.cellRequests')}</span>
               {' · '}
-              <span className="font-medium">{(hovered?.errors ?? 0).toLocaleString()}</span>{' '}
+              <span className="font-medium">{count(hovered?.errors ?? 0)}</span>{' '}
               <span className="text-muted-foreground">{t('analytics.cellErrors')}</span>
             </p>
           </div>

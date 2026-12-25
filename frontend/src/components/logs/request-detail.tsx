@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button'
 import { Sheet } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { usd } from '@/lib/format'
+import { count, usd } from '@/lib/format'
 import { useI18n } from '@/lib/i18n'
 import { useRequest } from '@/lib/queries.history'
 import type { RequestRecord } from '@/lib/types'
@@ -86,11 +86,10 @@ function Stepper({ record, siblings, onSelect }: { record: RequestRecord; siblin
 }
 
 function Detail({ record, onClose, labels, bodiesEnabled, currentConversation }: { record: RequestRecord; onClose: () => void; labels: RecordLabels; bodiesEnabled: boolean; currentConversation?: string }) {
-  const { t, lang } = useI18n()
+  const { t } = useI18n()
   const navigate = useNavigate()
   const full = useRequest(record.id)
   const r = full.data ?? record
-  const num = (n: number) => n.toLocaleString(lang)
 
   const prefill = useMemo(
     () => (full.data ? prefillFromBody(full.data.requestBody, full.data.endpoint, full.data.model ?? '', full.data.id) : null),
@@ -129,7 +128,7 @@ function Detail({ record, onClose, labels, bodiesEnabled, currentConversation }:
               )}
               {showConversation && (
                 <Button asChild variant="outline" size="sm">
-                  <Link to="/logs" search={{ conversation: r.conversationId }} onClick={onClose}>
+                  <Link from="/logs" to="/logs" search={(prev) => ({ ...prev, conversation: r.conversationId })} onClick={onClose}>
                     <MessagesSquare />
                     {t('logs.c.view')}
                   </Link>
@@ -158,10 +157,10 @@ function Detail({ record, onClose, labels, bodiesEnabled, currentConversation }:
           <DetailSection title={t('logs.h.grpUsage')}>
             <Facts
               facts={[
-                { label: t('logs.h.inputTokens'), value: num(r.inputTokens) },
-                { label: t('logs.h.outputTokens'), value: num(r.outputTokens) },
-                r.cacheReadTokens && { label: t('logs.c.colCacheRead'), value: num(r.cacheReadTokens) },
-                r.cacheWriteTokens && { label: t('logs.h.cacheWrite'), value: num(r.cacheWriteTokens) },
+                { label: t('logs.h.inputTokens'), value: count(r.inputTokens) },
+                { label: t('logs.h.outputTokens'), value: count(r.outputTokens) },
+                r.cacheReadTokens && { label: t('logs.c.colCacheRead'), value: count(r.cacheReadTokens) },
+                r.cacheWriteTokens && { label: t('logs.h.cacheWrite'), value: count(r.cacheWriteTokens) },
                 { label: t('logs.colCredits'), value: r.credits ? String(+r.credits.toFixed(6)) : '–' },
                 { label: t('pricing.listPrice'), value: r.costUsd ? usd(r.costUsd) : '–' },
               ]}

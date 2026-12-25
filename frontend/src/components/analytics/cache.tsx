@@ -1,14 +1,14 @@
 import type { ReactNode } from 'react'
 import { Spec, SpecGrid } from '@/components/app/figure'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { compact, fixed, usd } from '@/lib/format'
+import { compact, count, fixed, usd } from '@/lib/format'
 import { useI18n } from '@/lib/i18n'
 import { kiroCost } from '@/lib/pricing'
 import type { AnalyticsCacheRow, AnalyticsReport } from '@/lib/types'
 import { InfoTip } from './info-tip'
 
 /** Credits as a plain number: whole above 100, two decimals below. */
-const credits = (n: number) => (n >= 100 ? Math.round(n).toLocaleString() : fixed(n, 2))
+const credits = (n: number) => (n >= 100 ? count(Math.round(n)) : fixed(n, 2))
 const wholePct = (r: number) => Math.round(r * 100) + '%'
 
 const COLD = 'color-mix(in oklab, var(--chart-1) 24%, var(--card))'

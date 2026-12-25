@@ -5,16 +5,18 @@ import { StatusText } from '@/components/app/figure'
 import { TablePagination } from '@/components/app/table-pagination'
 import { Button } from '@/components/ui/button'
 import { usePagination } from '@/hooks/use-pagination'
+import { count } from '@/lib/format'
 import { useI18n } from '@/lib/i18n'
 import { hk, useAudit } from '@/lib/queries.history'
 import type { AuditEvent } from '@/lib/types'
 import { cn } from '@/lib/utils'
 import { describe, FAILED_LOGIN, FAMILIES, httpStatus, subject, type Family } from './audit-lib'
-import { exactTime, rangeHours, RANGES, type RangeId } from './history-bits'
-import { useRecordLabels } from './hooks'
+import { exactTime, rangeHours, RANGES, readRange, writeLocal, type RangeId } from './history-bits'
+import { useLogsSearch, useRecordLabels, useSearchText } from './hooks'
 import { RowsSkeleton } from './request-table'
 import { FilterPill, focusSearch, isSet, RangePill, RefreshAction, Toolbar } from './toolbar'
 
+const RANGE_KEY = 'kiro_audit_range'
 const AUDIT_RANGES = RANGES.filter((r) => r.hours >= 24)
 
 interface Entry {
@@ -24,12 +26,21 @@ interface Entry {
   subject: string
 }
 
-/** Range and filters of the log. Held by the page, so they survive the other tabs. */
+/** Range, search and kind of event. Held by the page, so they survive the other tabs. */
 export function useAuditView() {
-  const [range, setRange] = useState<RangeId>('7d')
-  const [family, setFamily] = useState('all')
-  const [search, setSearch] = useState('')
-  return { range, setRange, family, setFamily, search, setSearch }
+  const [range, setRangeState] = useState<RangeId>(() => readRange(RANGE_KEY, '7d'))
+  const { search: url, update } = useLogsSearch()
+  const [search, setSearch] = useSearchText('auditQ')
+  const setRange = (v: RangeId) => {
+    setRangeState(v)
+    writeLocal(RANGE_KEY, v)
+  }
+  const setFamily = (v: string) => update({ kind: v === 'all' ? undefined : (v as Family) })
+  const clear = () => {
+    update({ kind: undefined, auditQ: undefined })
+    setSearch('')
+  }
+  return { range, setRange, family: url.kind ?? 'all', setFamily, search, setSearch, clear }
 }
 
 export function AuditTab({ view, privacy }: { view: ReturnType<typeof useAuditView>; privacy: boolean }) {
@@ -40,8 +51,7 @@ export function AuditTab({ view, privacy }: { view: ReturnType<typeof useAuditVi
   const audit = useAudit(rangeHours(range), 500)
   const narrowed = isSet(family) || !!search.trim()
   const reset = () => {
-    setFamily('all')
-    setSearch('')
+    view.clear()
     focusSearch(searchRef)
   }
 
@@ -131,7 +141,7 @@ export function AuditTab({ view, privacy }: { view: ReturnType<typeof useAuditVi
       ) : (
         <div className={cn('transition-opacity', audit.isPlaceholderData && 'opacity-60')}>
           <div className="flex min-h-9 flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-muted-foreground">
-            <span className="tabular">{t('logs.audit.count', { n: entries.length.toLocaleString(lang) })}</span>
+            <span className="tabular">{t('logs.audit.count', { n: count(entries.length) })}</span>
             {failedLogins > 0 && !narrowed && (
               <Button variant="ghost" size="sm" className="text-destructive hover:bg-destructive-soft hover:text-destructive" onClick={showFailedLogins}>
                 {t('logs.audit.failedLogins', { n: failedLogins })}

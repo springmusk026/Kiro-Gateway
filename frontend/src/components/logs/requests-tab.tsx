@@ -4,11 +4,12 @@ import { EmptyState } from '@/components/app/empty-state'
 import { TablePagination } from '@/components/app/table-pagination'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
+import { count } from '@/lib/format'
 import { useI18n } from '@/lib/i18n'
 import { hk, requestsExportUrl, useRequestPage, useUsageBy } from '@/lib/queries.history'
 import type { RequestFilters, RequestRecord, StorageInfo } from '@/lib/types'
 import { HISTORY_ENDPOINTS, rangeHours, readRange, shortUA, writeLocal, type RangeId } from './history-bits'
-import { useCursorPages, useDebounced, useFresh, useLive, useRecordLabels, type RecordLabels } from './hooks'
+import { useCursorPages, useFresh, useLive, useLogsSearch, useRecordLabels, useSearchText, useUrlFilters, type RecordLabels } from './hooks'
 import { ENDPOINT_LABEL, ERROR_TYPES } from './log-meta'
 import { RequestDetailSheet } from './request-detail'
 import { RequestTable, RowsSkeleton, type LogRow } from './request-table'
@@ -16,22 +17,21 @@ import { HistorySummary } from './summary-line'
 import { FilterChips, FilterPill, focusSearch, IconAction, isSet, LiveToggle, MoreFilters, RangePill, RefreshAction, Toolbar, type FilterDef } from './toolbar'
 
 const RANGE_KEY = 'kiro_logs_range'
-const NO_FILTERS = { status: 'all', model: 'all', account: 'all', apiKey: 'all', endpoint: 'all', errorType: 'all' }
+const FILTERS = ['status', 'model', 'account', 'apiKey', 'endpoint', 'errorType'] as const
 const REFRESH = [hk.requests, hk.usage, hk.storage]
 
 /** What the user is looking at in the list. Held by the page, so it survives other tabs and conversations. */
 export function useRequestsView() {
   const [range, setRangeState] = useState<RangeId>(() => readRange(RANGE_KEY))
-  const [values, setValues] = useState(NO_FILTERS)
-  const [search, setSearch] = useState('')
-  const q = useDebounced(search, 300)
+  const { values, setValue, clear: clearUrl } = useUrlFilters(FILTERS)
+  const [search, setSearch] = useSearchText('q')
+  const { q } = useLogsSearch().search
   const setRange = (v: RangeId) => {
     setRangeState(v)
     writeLocal(RANGE_KEY, v)
   }
-  const setValue = (id: string, v: string) => setValues((p) => ({ ...p, [id]: v }))
   const clear = () => {
-    setValues(NO_FILTERS)
+    clearUrl()
     setSearch('')
   }
   const filters: RequestFilters = { ...values, q, hours: rangeHours(range) }
@@ -66,7 +66,7 @@ export function RequestsTab({ view, privacy, storage, onViewed }: RequestsTabPro
 
   // "All" for the usage endpoints means the whole retention window.
   const usageHours = filters.hours || (storage.logRetentionDays || 30) * 24 + 24
-  const narrowed = Object.values(values).some(isSet) || !!filters.q?.trim()
+  const narrowed = Object.values(values).some(isSet) || !!filters.q
   const list = useRequestPage(filters, pages.cursor, pages.pageSize, live ? 5_000 : false)
   const firstPage = useRequestPage(filters, undefined, pages.pageSize)
   const total = firstPage.data?.total
@@ -115,7 +115,7 @@ export function RequestsTab({ view, privacy, storage, onViewed }: RequestsTabPro
             narrowed={narrowed}
             byStatus={isSet(values.status) || isSet(values.errorType)}
             usageHours={usageHours}
-            total={total === undefined ? undefined : total.toLocaleString() + (totalCapped ? '+' : '')}
+            total={total === undefined ? undefined : count(total) + (totalCapped ? '+' : '')}
             loading={list.isLoading}
           />
         )}

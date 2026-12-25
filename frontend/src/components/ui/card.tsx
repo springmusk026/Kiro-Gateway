@@ -29,9 +29,10 @@ function CardHeader({ className, ...props }: React.ComponentProps<"div">) {
   )
 }
 
-function CardTitle({ className, ...props }: React.ComponentProps<"div">) {
+/** Pass `as="h2"` when the card is a section of the page, so it appears in the heading outline. */
+function CardTitle({ className, as: Comp = "div", ...props }: React.ComponentProps<"div"> & { as?: "div" | "h2" | "h3" }) {
   return (
-    <div
+    <Comp
       data-slot="card-title"
       className={cn("font-display text-base leading-tight font-medium tracking-[-0.01em]", className)}
       {...props}

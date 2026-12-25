@@ -2,10 +2,10 @@ import { BarChart3 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { EmptyState } from '@/components/app/empty-state'
-import { fmtCount, fmtCredits } from '@/components/keys/usage-meter'
+import { fmtCredits } from '@/components/keys/usage-meter'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
-import { compact, usd } from '@/lib/format'
+import { compact, count, usd } from '@/lib/format'
 import { useI18n } from '@/lib/i18n'
 import type { KeyUsage } from './usage-data'
 
@@ -63,7 +63,7 @@ export function DailyChart({ data }: { data: KeyUsage }) {
                       <p className="mb-1.5 text-muted-foreground">{r.label}</p>
                       <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-0.5 tabular">
                         <dt className="text-muted-foreground">{t('usage.requests')}</dt>
-                        <dd className="text-right font-medium">{fmtCount(r.requests)}</dd>
+                        <dd className="text-right font-medium">{count(r.requests)}</dd>
                         <dt className="text-muted-foreground">{t('usage.tokens')}</dt>
                         <dd className="text-right font-medium">
                           {compact(r.d.inputTokens)} / {compact(r.d.outputTokens)}

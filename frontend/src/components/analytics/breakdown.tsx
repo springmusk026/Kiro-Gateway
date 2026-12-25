@@ -11,7 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { downloadCsv } from '@/lib/csv'
-import { compact, timeAgo, usd } from '@/lib/format'
+import { compact, count, timeAgo, usd } from '@/lib/format'
 import { useI18n } from '@/lib/i18n'
 import { pricesLoaded } from '@/lib/pricing'
 import type { AnalyticsDimension, AnalyticsGroup, AnalyticsReport } from '@/lib/types'
@@ -100,19 +100,19 @@ function Facts({ report }: { report: AnalyticsReport }) {
   const { t } = useI18n()
   const s = report.summary
   const p = report.previous
-  const count = (cur: number, prev: number) => (
+  const compared = (cur: number, prev: number) => (
     <span className="flex flex-wrap items-baseline gap-x-2">
-      {cur.toLocaleString()}
+      {count(cur)}
       {cur !== prev && <Delta cur={cur} prev={prev} />}
     </span>
   )
   return (
     <SpecGrid className="border-y py-4 sm:grid-cols-3 lg:grid-cols-5">
-      <Spec label={t('analytics.mini.models')}>{count(s.models, p.models)}</Spec>
-      <Spec label={t('analytics.mini.accounts')}>{count(s.accounts, p.accounts)}</Spec>
-      <Spec label={t('analytics.mini.keys')}>{count(s.apiKeys, p.apiKeys)}</Spec>
+      <Spec label={t('analytics.mini.models')}>{compared(s.models, p.models)}</Spec>
+      <Spec label={t('analytics.mini.accounts')}>{compared(s.accounts, p.accounts)}</Spec>
+      <Spec label={t('analytics.mini.keys')}>{compared(s.apiKeys, p.apiKeys)}</Spec>
       <Spec label={t('analytics.mini.streamed')}>
-        {(ratio(s.streamed, s.requests) * 100).toFixed(1)}%<span className="font-normal text-muted-foreground"> ({s.streamed.toLocaleString()})</span>
+        {(ratio(s.streamed, s.requests) * 100).toFixed(1)}%<span className="font-normal text-muted-foreground"> ({count(s.streamed)})</span>
       </Spec>
       <Spec label={t('analytics.mini.transferred')} className="col-span-2 sm:col-span-1">
         {fmtBytes(s.requestBytes + s.responseBytes)}
@@ -251,7 +251,7 @@ export function BreakdownSection({ report, onFilter }: { report: AnalyticsReport
         return label(dim, g.key, g.label).text
       case 'requests':
       case 'throttled':
-        return g[k].toLocaleString()
+        return count(g[k])
       case 'errorRate':
         return <span className={rateTone(g)}>{g.requests ? ((100 * g.errors) / g.requests).toFixed(1) + '%' : '–'}</span>
       case 'inputTokens':
@@ -259,7 +259,7 @@ export function BreakdownSection({ report, onFilter }: { report: AnalyticsReport
       case 'cacheReadTokens':
         return compact(g[k])
       case 'credits':
-        return g.credits.toLocaleString(undefined, { maximumFractionDigits: g.credits >= 1000 ? 0 : 2 })
+        return count(g.credits, { maximumFractionDigits: g.credits >= 1000 ? 0 : 2 })
       case 'costUsd':
         return priced ? usd(g.costUsd ?? 0) : '—'
       case 'avgAttempts':
@@ -319,7 +319,7 @@ export function BreakdownSection({ report, onFilter }: { report: AnalyticsReport
                 {DIMS.map((d) => (
                   <TabsTrigger key={d.id} value={d.id}>
                     {t(d.label)}
-                    <span className="font-normal text-muted-foreground tabular">{report.breakdowns?.[d.id]?.length ?? 0}</span>
+                    <span className="font-normal text-muted-foreground tabular dark:in-data-[state=active]:text-stone-300">{report.breakdowns?.[d.id]?.length ?? 0}</span>
                   </TabsTrigger>
                 ))}
               </TabsList>

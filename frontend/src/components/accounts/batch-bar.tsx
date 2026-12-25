@@ -11,18 +11,45 @@ import { useI18n } from '@/lib/i18n'
 import { qk } from '@/lib/queries'
 import { accountApi, invalidateAccounts } from '@/lib/queries.accounts'
 import type { Account } from '@/lib/types'
+import { useAccountActions } from './actions'
 import { errMsg } from './lib'
 import { clearRefreshFailure, recordRefreshFailure } from './refresh-failures'
 
 type Op = 'enable' | 'disable' | 'refresh' | 'models' | 'delete'
 
-export function BatchBar({ accounts, onClear, onExport }: { accounts: Account[]; onClear: () => void; onExport: () => void }) {
-  const { t } = useI18n()
+/** Names listed in a confirmation before the rest is only counted. */
+const NAMED = 5
+
+export function BatchBar({
+  accounts,
+  shownIds,
+  onClear,
+  onExport,
+}: {
+  accounts: Account[]
+  /** The accounts the search and the filter let through; the selection can reach beyond them. */
+  shownIds: string[]
+  onClear: () => void
+  onExport: () => void
+}) {
+  const { t, lang } = useI18n()
+  const act = useAccountActions()
   const qc = useQueryClient()
   const confirm = useConfirm()
   const [running, setRunning] = useState<Op | null>(null)
   const ids = accounts.map((a) => a.id)
   const n = ids.length
+  const shown = new Set(shownIds)
+  const hidden = accounts.filter((a) => !shown.has(a.id))
+
+  /** Which accounts an action takes out of service. Those out of sight are named first. */
+  const affected = () => {
+    const names = [...hidden, ...accounts.filter((a) => shown.has(a.id))].map(act.name)
+    const parts = names.slice(0, NAMED)
+    if (names.length > NAMED) parts.push(t('accounts.batch.more', { n: names.length - NAMED }))
+    const list = t('accounts.batch.affected', { names: new Intl.ListFormat(lang).format(parts) })
+    return hidden.length ? `${list} ${t('accounts.batch.hiddenHint', { n: hidden.length })}` : list
+  }
 
   const sequential = async (fn: (id: string) => Promise<unknown>, label: (done: number) => string) => {
     const tid = toast.loading(label(0))
@@ -51,7 +78,8 @@ export function BatchBar({ accounts, onClear, onExport }: { accounts: Account[];
     const descs: Partial<Record<Op, string>> = {
       enable: t('accounts.batch.enableHint'),
       refresh: t('accounts.batch.refreshHint'),
-      delete: t('accounts.batch.deleteHint'),
+      disable: affected(),
+      delete: `${affected()} ${t('accounts.batch.deleteHint')}`,
     }
     const ok = await confirm({
       title: titles[op],
@@ -61,6 +89,7 @@ export function BatchBar({ accounts, onClear, onExport }: { accounts: Account[];
     })
     if (!ok) return
     setRunning(op)
+    let done = false
     try {
       if (op === 'enable' || op === 'disable') {
         await accountApi.batch(ids, op)
@@ -94,13 +123,14 @@ export function BatchBar({ accounts, onClear, onExport }: { accounts: Account[];
         if (r.fail) toast.warning(msg, { id: r.tid })
         else toast.success(msg, { id: r.tid })
       }
-      onClear()
+      done = true
     } catch (e) {
       toast.error(errMsg(e))
-    } finally {
-      setRunning(null)
-      await invalidateAccounts(qc)
     }
+    // The list comes first: the focus moves to it when the toolbar goes.
+    await invalidateAccounts(qc)
+    setRunning(null)
+    if (done) onClear()
   }
 
   if (!n) return null
@@ -126,7 +156,10 @@ export function BatchBar({ accounts, onClear, onExport }: { accounts: Account[];
       >
         <span className="flex shrink-0 items-center gap-1.5 pl-3.5 pr-2 text-sm font-medium">
           <span className="tabular">{n}</span>
-          <span className="hidden font-normal text-muted-foreground sm:inline">{t('accounts.batch.selected')}</span>
+          <span className="hidden font-normal text-muted-foreground sm:inline">
+            {t('accounts.batch.selected')}
+            {hidden.length > 0 && ` · ${t('accounts.batch.hidden', { n: hidden.length })}`}
+          </span>
         </span>
         <Separator orientation="vertical" className="h-6 sm:mx-1" />
         {btn('enable', <Power />, t('common.enable'))}

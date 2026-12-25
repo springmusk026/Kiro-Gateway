@@ -1,6 +1,8 @@
 import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
+import { displayName, usePrivacyMode } from '@/components/accounts/lib'
+import { maskEmail } from '@/lib/format'
 import { useI18n } from '@/lib/i18n'
 import { useAccounts } from '@/lib/queries.accounts'
 import type { ApiKeyView } from '@/lib/types'
@@ -63,6 +65,7 @@ export function routingBody(f: RoutingForm) {
 export function KeyRoutingFields({ value, onChange }: { value: RoutingForm; onChange: (v: RoutingForm) => void }) {
   const { t } = useI18n()
   const accounts = useAccounts()
+  const [privacy] = usePrivacyMode()
   const selected = new Set(value.accountIds)
   const toggle = (id: string, on: boolean) =>
     onChange({ ...value, accountIds: on ? [...value.accountIds, id] : value.accountIds.filter((v) => v !== id) })
@@ -79,7 +82,7 @@ export function KeyRoutingFields({ value, onChange }: { value: RoutingForm; onCh
           {(accounts.data ?? []).map((a) => (
             <label key={a.id} className="flex min-w-0 cursor-pointer items-center gap-3 py-2.5 text-sm">
               <Checkbox checked={selected.has(a.id)} onCheckedChange={(v) => toggle(a.id, v === true)} />
-              <span className="truncate">{a.nickname || a.email || a.id}</span>
+              <span className="truncate">{displayName(a, privacy, maskEmail)}</span>
             </label>
           ))}
         </div>

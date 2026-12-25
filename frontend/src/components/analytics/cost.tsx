@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { RuleList, SectionTitle } from '@/components/app/figure'
 import { TextLink } from '@/components/app/text-link'
-import { compact, timeAgo, usd } from '@/lib/format'
+import { compact, count, timeAgo, usd } from '@/lib/format'
 import { useI18n } from '@/lib/i18n'
 import { kiroCost, pricesFetchedAt, pricesLoaded } from '@/lib/pricing'
 import type { AnalyticsReport } from '@/lib/types'
@@ -40,7 +40,7 @@ export function CostSection({ report }: { report: AnalyticsReport }) {
   const list = s.costUsd ?? 0
   const saved = list - kiro
   const fetched = pricesFetchedAt(report.pricing)
-  const credits = s.credits.toLocaleString(undefined, { maximumFractionDigits: s.credits >= 100 ? 0 : 2 })
+  const credits = count(s.credits, { maximumFractionDigits: s.credits >= 100 ? 0 : 2 })
   const cached = Math.min(1, ratio(s.cacheReadTokens, s.inputTokens))
 
   const source =

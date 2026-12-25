@@ -98,7 +98,7 @@ export function useDimLabels(t: TFn) {
 export function bucketLabel(ts: number, bucketSec: number, lang: string, long = false): string {
   const d = new Date(ts * 1000)
   if (bucketSec >= 86400) return d.toLocaleDateString(lang, { month: 'short', day: 'numeric', weekday: long ? 'short' : undefined, timeZone: 'UTC' })
-  if (long) return d.toLocaleString(lang, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
-  if (bucketSec >= 3600 * 6) return d.toLocaleString(lang, { month: 'short', day: 'numeric', hour: 'numeric' })
-  return d.toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' })
+  if (long) return d.toLocaleString(lang, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+  if (bucketSec >= 3600 * 6) return d.toLocaleString(lang, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+  return d.toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
 }

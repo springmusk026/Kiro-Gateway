@@ -13,7 +13,7 @@ export function TrafficChart({ logs }: { logs: RequestLog[] }) {
     const now = Math.floor(Date.now() / 60000)
     const rows = Array.from({ length: MINUTES }, (_, i) => {
       const minute = now - (MINUTES - 1 - i)
-      return { minute, label: new Date(minute * 60000).toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' }), ok: 0, err: 0 }
+      return { minute, label: new Date(minute * 60000).toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }), ok: 0, err: 0 }
     })
     for (const l of logs) {
       const idx = MINUTES - 1 - (now - Math.floor(l.time / 60))

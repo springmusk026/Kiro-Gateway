@@ -1,7 +1,7 @@
 import { useMemo, type ReactElement } from 'react'
 import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { fmtMs } from '@/components/logs/history-bits'
-import { compact, usd } from '@/lib/format'
+import { compact, count, usd } from '@/lib/format'
 import { useI18n, type TFn } from '@/lib/i18n'
 import { kiroCost } from '@/lib/pricing'
 import type { AnalyticsReport } from '@/lib/types'
@@ -129,7 +129,6 @@ const line = (key: keyof SeriesRow, color: string) => {
   ]
 }
 
-const count = (n: number) => n.toLocaleString()
 const tokens = (n: number) => compact(n)
 const axisUsd = (v: number) => (v === 0 ? '$0' : usd(v, { compact: true }))
 const ms = (v: number | null) => (v ? fmtMs(v) : '–')

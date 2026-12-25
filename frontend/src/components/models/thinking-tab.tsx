@@ -6,6 +6,7 @@ import { LoadFailed } from '@/components/models/load-failed'
 import { RadioRows, runSave, SectionCard, SettingRow, SettingRows, useDraft } from '@/components/settings/section-card'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { count } from '@/lib/format'
 import { useI18n } from '@/lib/i18n'
 import { useModels } from '@/lib/queries'
 import { useSaveThinking, useThinking } from '@/lib/queries.settings'
@@ -78,7 +79,7 @@ export function ThinkingTab() {
                   max={DEFAULT_BUDGET}
                   step={MIN_BUDGET}
                   className="pr-16 tabular"
-                  placeholder={DEFAULT_BUDGET.toLocaleString()}
+                  placeholder={count(DEFAULT_BUDGET)}
                   value={budget || ''}
                   aria-invalid={budgetInvalid}
                   aria-describedby="th-budget-hint"

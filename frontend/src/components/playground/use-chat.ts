@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
+import { setConversation, updateReply, useConversation } from './conversation-store'
 import { chatParams, type Prefs } from './prefs'
 import { runChat, type ChatMessage } from './stream'
 
@@ -18,18 +19,18 @@ export const historyOf = (turns: Turn[]): ChatMessage[] =>
   turns.filter((x) => !x.error && x.content).map(({ role, content }) => ({ role, content }))
 
 export function useChat(prefs: Prefs) {
-  const [turns, setTurns] = useState<Turn[]>([])
+  const { turns } = useConversation()
   const ctrl = useRef<AbortController | null>(null)
   const busy = turns.some((x) => x.pending)
 
-  // A reply nobody can see any more should not keep using credits.
+  // A reply nobody can see any more should not keep using credits. It is kept as stopped.
   useEffect(() => () => ctrl.current?.abort(), [])
 
   /** Sends a message; false when there is nothing to send or a reply is still arriving. */
   const send = (text: string, history: Turn[] = turns): boolean => {
     if (!text.trim() || busy || !prefs.model) return false
     const base: Turn[] = [...history, { role: 'user', content: text.trim() }]
-    setTurns([...base, { role: 'assistant', content: '', thinking: '', pending: true, model: prefs.model }])
+    setConversation({ turns: [...base, { role: 'assistant', content: '', thinking: '', pending: true, model: prefs.model }] })
     void receive(base)
     return true
   }
@@ -40,7 +41,6 @@ export function useChat(prefs: Prefs) {
     let content = ''
     let thinking = ''
     const usage: { input?: number; output?: number } = {}
-    const update = (patch: Partial<Turn>) => setTurns((all) => all.map((x, i) => (i === all.length - 1 ? { ...x, ...patch } : x)))
     ctrl.current = new AbortController()
     try {
       await runChat(
@@ -49,21 +49,21 @@ export function useChat(prefs: Prefs) {
           onText: (d) => {
             first ||= performance.now()
             content += d
-            update({ content })
+            updateReply({ content })
           },
           onThinking: (d) => {
             first ||= performance.now()
             thinking += d
-            update({ thinking })
+            updateReply({ thinking })
           },
           onUsage: (u) => Object.assign(usage, Object.fromEntries(Object.entries(u).filter(([, v]) => v != null))),
         },
         ctrl.current.signal,
       )
-      update({ pending: false, metrics: { ttft: first ? first - started : undefined, total: performance.now() - started, ...usage } })
+      updateReply({ pending: false, metrics: { ttft: first ? first - started : undefined, total: performance.now() - started, ...usage } })
     } catch (e) {
       const { name, message } = e as Error
-      update({
+      updateReply({
         pending: false,
         metrics: { total: performance.now() - started },
         ...(name === 'AbortError' ? { stopped: true } : { error: message }),
@@ -79,5 +79,5 @@ export function useChat(prefs: Prefs) {
     if (at >= 0) send(turns[at].content, turns.slice(0, at))
   }
 
-  return { turns, setTurns, busy, send, regenerate, stop: () => ctrl.current?.abort() }
+  return { turns, busy, send, regenerate, stop: () => ctrl.current?.abort() }
 }

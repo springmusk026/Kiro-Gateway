@@ -37,7 +37,7 @@
   --stone-950: #141413;
 
   /* Brand blue and its tint. */
-  --blue: #1768fa;
+  --blue: #1463f5;
   --blue-deep: #0d3fc4;
   --blue-soft: #f5f9ff;
   --blue-ring: oklch(0.7 0.165 255);
@@ -118,7 +118,6 @@
    * black, so they sit in the warm neutrals instead of greying them.
    */
   --shadow-card-value: 0 1px 2px #0715280a, 0 5px 12px -4px #07152817, 0 20px 38px -18px #07152833;
-  --shadow-card-hover-value: 0 3px 6px #0715280d, 0 12px 22px -8px #07152826, 0 28px 50px -18px #1768fa3d;
   /* The raised thumb of a segmented control or tab list. */
   --shadow-thumb-value: 0 0 0 1px #0715280f, 0 1px 3px #0715281a;
   --shadow-overlay-value: 0 16px 36px -10px #0715282e, 0 40px 70px -20px #07152829;
@@ -188,7 +187,6 @@
 
   --shadow-thumb-value: 0 0 0 1px #ffffff14, 0 1px 3px #00000066;
   --shadow-card-value: 0 1px 2px #00000040, 0 5px 12px -4px #0000004d, 0 20px 38px -18px #00000066;
-  --shadow-card-hover-value: 0 3px 6px #0000004d, 0 12px 22px -8px #00000066, 0 28px 50px -18px #1768fa4d;
   --shadow-overlay-value: 0 16px 36px -10px #00000066, 0 40px 70px -20px #00000059;
 }
 
@@ -269,7 +267,6 @@
   --color-sidebar-ink-foreground: var(--sidebar-ink-foreground);
 
   --shadow-card: var(--shadow-card-value);
-  --shadow-card-hover: var(--shadow-card-hover-value);
   --shadow-overlay: var(--shadow-overlay-value);
   --shadow-thumb: var(--shadow-thumb-value);
 
@@ -351,20 +348,12 @@
   .stagger > *:nth-child(5) { animation-delay: 160ms; }
   .stagger > *:nth-child(n + 6) { animation-delay: 200ms; }
 
-  /* A card that answers the pointer with depth rather than a new colour. */
-  .surface-lift {
-    transition: box-shadow 300ms var(--ease-out);
-  }
-  @media (hover: hover) and (pointer: fine) {
-    .surface-lift:hover { box-shadow: var(--shadow-card-hover); }
-  }
-
   /* A horizontally scrolling strip without a scrollbar (tab lists, filters). */
   .scroll-strip { overflow-x: auto; scrollbar-width: none; }
   .scroll-strip::-webkit-scrollbar { display: none; }
 
   @media (prefers-reduced-motion: reduce) {
     .stagger > * { animation: none; }
-    .surface-lift, .surface-lift:hover { transition: none; }
+    .animate-pulse-ring, .animate-rise, .animate-panel-in, .animate-shimmer { animation: none; }
   }
 }

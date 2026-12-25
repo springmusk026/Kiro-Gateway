@@ -74,7 +74,7 @@ describe('poolTotals', () => {
       account({ banStatus: 'SUSPENDED' }),
       account({ usageLimit: 0 }),
     ])
-    expect(p).toEqual({ withLimit: 3, used: 1700, limit: 2500, remaining: 1000, ratio: 0.68, nextResetDay: '2027-01-01' })
+    expect(p).toEqual({ withLimit: 3, used: 1700, limit: 2500, remaining: 1000, nextResetDay: '2027-01-01' })
   })
 })
 

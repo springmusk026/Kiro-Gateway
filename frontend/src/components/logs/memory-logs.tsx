@@ -15,14 +15,14 @@ import { qk } from '@/lib/queries'
 import { useLogsLive } from '@/lib/queries.settings'
 import type { RequestLog } from '@/lib/types'
 import { DetailBar, DetailLead, DetailSheetContent, ErrorNote, Facts } from './detail-bits'
-import { useFresh, useLive, useRecordLabels } from './hooks'
+import { useFresh, useLive, useRecordLabels, useSearchText, useUrlFilters } from './hooks'
 import { ENDPOINT_LABEL, ERROR_TYPES } from './log-meta'
 import { RequestTable, RowsSkeleton } from './request-table'
 import { SummaryLine, type LogTotals } from './summary-line'
 import { FilterChips, FilterPill, focusSearch, isSet, LiveToggle, LogPageActions, RefreshAction, Toolbar, type FilterDef } from './toolbar'
 
 type Keyed = RequestLog & { key: string }
-const NO_FILTERS = { status: 'all', endpoint: 'all', errorType: 'all' }
+const FILTERS = ['status', 'endpoint', 'errorType'] as const
 
 /** Logs have no id; derive a stable key, counting duplicates from the oldest end. */
 function withKeys(logs: RequestLog[]): Keyed[] {
@@ -57,8 +57,8 @@ export function MemoryLogs() {
   const labels = useRecordLabels(privacy)
   const [live, setLive] = useLive()
   const logs = useLogsLive(live ? 5_000 : false)
-  const [values, setValues] = useState(NO_FILTERS)
-  const [search, setSearch] = useState('')
+  const { values, setValue, clear } = useUrlFilters(FILTERS)
+  const [search, setSearch] = useSearchText('q')
   const [selected, setSelected] = useState<Keyed | null>(null)
   const searchRef = useRef<HTMLInputElement>(null)
 
@@ -74,16 +74,15 @@ export function MemoryLogs() {
       if (isSet(values.errorType) && (r.errorType || (r.status === 'error' ? 'unknown' : '')) !== values.errorType) return false
       return !s || `${r.model} ${r.accountId} ${labels.accounts[r.accountId] ?? ''} ${r.error}`.toLowerCase().includes(s)
     })
-  }, [rows, values, search, labels.accounts])
+  }, [rows, values.status, values.endpoint, values.errorType, search, labels.accounts])
   const pg = usePagination(filtered, { storageKey: 'memory-logs', pageSize: 50, resetKey: JSON.stringify([values, search]) })
 
   const reset = () => {
-    setValues(NO_FILTERS)
+    clear()
     setSearch('')
     focusSearch(searchRef)
   }
-  const setValue = (id: string, v: string) => setValues((p) => ({ ...p, [id]: v }))
-  const endpoints = Array.from(new Set(rows.map((r) => r.endpoint).filter(Boolean))).sort()
+  const endpoints = Array.from(new Set([...rows.map((r) => r.endpoint), values.endpoint].filter(isSet))).sort()
   const defs: FilterDef[] = [
     {
       id: 'status',

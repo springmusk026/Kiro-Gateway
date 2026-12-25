@@ -6,10 +6,27 @@ import { admin, expect, settled, test } from './fixtures'
 test.use({ signedIn: false, allowConsoleErrors: [/status of 401/] })
 
 test.describe('sign-in', () => {
-  test('redirects to the login page without a session', async ({ page }) => {
+  test('redirects to the login page without a session and returns after signing in', async ({ page }) => {
     await page.goto(admin('/keys'))
-    await expect(page).toHaveURL(/\/admin\/login$/)
+    await expect(page).toHaveURL(/\/admin\/login\?redirect=/)
     await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible()
+
+    await page.getByLabel('Admin password').fill(ADMIN_PASSWORD)
+    await page.getByRole('button', { name: 'Sign in' }).click()
+    await expect(page).toHaveURL(/\/admin\/keys$/)
+    await settled(page, 'API & Keys')
+  })
+
+  test('never returns to another site after signing in', async ({ page, baseURL }) => {
+    // Typed into the form, then already signed in: both ways follow the address.
+    await page.goto(admin('/login?redirect=https%3A%2F%2Fexample.com%2F'))
+    await page.getByLabel('Admin password').fill(ADMIN_PASSWORD)
+    await page.getByRole('button', { name: 'Sign in' }).click()
+    await expect(page).toHaveURL(new RegExp('^' + baseURL + '/admin/?$'))
+    for (const to of ['https%3A%2F%2Fexample.com%2F', '%2F%5Cexample.com', '%2F%09%2Fexample.com']) {
+      await page.goto(admin('/login?redirect=' + to))
+      await expect(page).toHaveURL(new RegExp('^' + baseURL + '/admin/?$'))
+    }
   })
 
   test('wrong password stays on the login page; the right one lands on Overview with an HttpOnly session', async ({ page, context }) => {

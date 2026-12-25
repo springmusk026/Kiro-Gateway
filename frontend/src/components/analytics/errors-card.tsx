@@ -6,7 +6,7 @@ import { unix } from '@/components/logs/history-bits'
 import { ERROR_TYPES } from '@/components/logs/log-meta'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { usePagination } from '@/hooks/use-pagination'
-import { timeAgo } from '@/lib/format'
+import { count, timeAgo } from '@/lib/format'
 import { useI18n } from '@/lib/i18n'
 import type { AnalyticsError } from '@/lib/types'
 
@@ -42,7 +42,7 @@ export function ErrorsCard({ errors, total }: { errors: AnalyticsError[]; total:
                       <span className="font-mono text-xs text-muted-foreground">{e.status || '–'}</span>
                     </span>
                     <span className="text-right text-sm">
-                      <span className="font-medium">{e.count.toLocaleString()}</span>
+                      <span className="font-medium">{count(e.count)}</span>
                       <span className="ml-2 inline-block w-8 text-xs text-muted-foreground">{sum ? ((100 * e.count) / sum).toFixed(0) + '%' : ''}</span>
                     </span>
                     <span className="line-clamp-2 text-xs break-words text-muted-foreground" title={e.sample}>

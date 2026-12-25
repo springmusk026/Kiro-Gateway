@@ -13,12 +13,3 @@ export function CodeBlock({ code, title, className }: { code: string; /** File n
     </div>
   )
 }
-
-export function InlineCode({ value }: { value: string }) {
-  return (
-    <div className="flex items-center gap-1 rounded-lg bg-tile py-1 pl-3 pr-1">
-      <code className="min-w-0 flex-1 truncate font-mono text-[13px]">{value}</code>
-      <CopyButton value={value} />
-    </div>
-  )
-}

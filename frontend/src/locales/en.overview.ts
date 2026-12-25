@@ -41,6 +41,7 @@ export const overviewEn = {
   'overview.u.trafficHint.24h': 'Requests per hour over the last 24 hours',
   'overview.u.trafficHint.7d': 'Requests per 6 hours over the last 7 days',
   'overview.u.trafficHint.30d': 'Requests per day over the last 30 days',
+  'overview.u.failed': 'Could not load the request history',
   'overview.u.noTraffic': 'No requests in this range',
   'overview.u.tokensInOut': 'Tokens in / out',
   'overview.u.credits': 'Credits',

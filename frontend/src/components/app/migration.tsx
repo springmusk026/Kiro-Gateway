@@ -5,7 +5,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { timeAgo } from '@/lib/format'
+import { count, timeAgo } from '@/lib/format'
 import { useI18n } from '@/lib/i18n'
 import { useMigrationStatus, useRunMigration, useStorageInfo } from '@/lib/queries.history'
 import type { MigrationAction, MigrationStatus } from '@/lib/types'
@@ -23,11 +23,11 @@ function Row({ label, json, db, missing }: { label: string; json: number; db?: n
   return (
     <tr className="border-b last:border-0">
       <td className="py-2 pr-3 text-muted-foreground">{label}</td>
-      <td className="py-2 pr-3 text-right tabular">{json.toLocaleString()}</td>
-      <td className="py-2 pr-3 text-right tabular">{db == null ? '—' : db.toLocaleString()}</td>
+      <td className="py-2 pr-3 text-right tabular">{count(json)}</td>
+      <td className="py-2 pr-3 text-right tabular">{db == null ? '—' : count(db)}</td>
       <td className="py-2 text-right">
         {missing > 0 ? (
-          <span className="font-medium text-warning tabular">{missing.toLocaleString()}</span>
+          <span className="font-medium text-warning tabular">{count(missing)}</span>
         ) : (
           <CheckCircle2 className="ml-auto size-4 text-success" />
         )}

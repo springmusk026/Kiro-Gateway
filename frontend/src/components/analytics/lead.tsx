@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import { Figure, type Tone } from '@/components/app/figure'
 import { Card } from '@/components/ui/card'
 import { useAnimatedNumber } from '@/hooks/use-animated-number'
-import { compact, usd } from '@/lib/format'
+import { compact, count, usd } from '@/lib/format'
 import { useI18n } from '@/lib/i18n'
 import { kiroCost, pricesLoaded } from '@/lib/pricing'
 import type { AnalyticsReport, AnalyticsSummary } from '@/lib/types'
@@ -11,16 +11,16 @@ import { CostChart, FailuresChart, RequestsChart, TokensChart, type SeriesRow } 
 import { Delta } from './delta'
 import { isMetric, ratio, type AnalyticsMetric, type AnalyticsRange } from './lib'
 
-/** Requests the client abandoned are neither successes nor failures. */
-function successRate(s: AnalyticsSummary) {
+/** Requests the client abandoned are neither successes nor failures; null when there is nothing else. */
+function successRate(s: AnalyticsSummary): number | null {
   const finished = s.requests - (s.cancelled ?? 0)
-  return ratio(finished - s.errors, finished)
+  return finished > 0 ? (finished - s.errors) / finished : null
 }
 
 /** Whole dollars from $1,000 and short from $100,000, so the figure fits its tab. Cost and cache has the exact amount. */
 function leadUsd(n: number) {
   if (Math.abs(n) >= 100_000) return usd(n, { compact: true })
-  return Math.abs(n) >= 1000 ? '$' + Math.round(n).toLocaleString('en-US') : usd(n)
+  return Math.abs(n) >= 1000 ? '$' + count(Math.round(n)) : usd(n)
 }
 
 function Value({ n, format }: { n: number; format: (n: number) => string }) {
@@ -95,7 +95,8 @@ export function LeadPanel({
   const p = report.previous
   const priced = pricesLoaded(report.pricing)
   const rate = successRate(s)
-  const rateTone: Tone = rate < 0.9 ? 'danger' : rate < 0.95 ? 'warning' : 'default'
+  const prevRate = successRate(p)
+  const rateTone: Tone = rate === null ? 'default' : rate < 0.9 ? 'danger' : rate < 0.95 ? 'warning' : 'default'
   const kiro = kiroCost(s.credits, report.creditPriceUsd)
   const list = s.costUsd ?? 0
   const costHint =
@@ -111,7 +112,7 @@ export function LeadPanel({
           <FigureTab
             metric="requests"
             label={t('analytics.kpi.requests')}
-            value={<Value n={s.requests} format={(n) => (n >= 100_000 ? compact(Math.round(n)) : Math.round(n).toLocaleString())} />}
+            value={<Value n={s.requests} format={(n) => (n >= 100_000 ? compact(Math.round(n)) : count(Math.round(n)))} />}
             delta={<Delta cur={s.requests} prev={p.requests} />}
             hint={t('analytics.kpi.requestsHint', { n: compact(Math.round((s.requests / hours) * 10) / 10) })}
           />
@@ -119,9 +120,9 @@ export function LeadPanel({
             metric="success"
             tone={rateTone}
             label={t('analytics.kpi.successRate')}
-            value={<Value n={rate * 100} format={(n) => n.toFixed(1) + '%'} />}
-            delta={<Delta cur={rate} prev={successRate(p)} watch="down" points />}
-            hint={t('analytics.kpi.successHint', { n: s.errors.toLocaleString() })}
+            value={rate === null ? '–' : <Value n={rate * 100} format={(n) => n.toFixed(1) + '%'} />}
+            delta={rate !== null && prevRate !== null && <Delta cur={rate} prev={prevRate} watch="down" points />}
+            hint={t('analytics.kpi.successHint', { n: count(s.errors) })}
           />
           <FigureTab
             metric="cost"

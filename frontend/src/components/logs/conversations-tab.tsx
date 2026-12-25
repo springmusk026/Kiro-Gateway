@@ -5,14 +5,14 @@ import { TablePagination } from '@/components/app/table-pagination'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { compact, timeAgo, usd } from '@/lib/format'
+import { compact, count, timeAgo, usd } from '@/lib/format'
 import { useI18n } from '@/lib/i18n'
 import { hk, useConversationPage } from '@/lib/queries.history'
 import type { ConversationSummary } from '@/lib/types'
 import type { MessageKey } from '@/locales/en'
 import { cn } from '@/lib/utils'
 import { exactTime, rangeHours, readRange, shortUA, span, unix, writeLocal, type RangeId } from './history-bits'
-import { useCursorPages, useDebounced, useRecordLabels, type RecordLabels } from './hooks'
+import { useCursorPages, useLogsSearch, useRecordLabels, useSearchText, type RecordLabels } from './hooks'
 import { RowsSkeleton } from './request-table'
 import { focusSearch, RangePill, RefreshAction, Toolbar } from './toolbar'
 
@@ -22,8 +22,8 @@ const REFRESH = [hk.requests, hk.storage]
 /** Where the user is in the list. Held by the page, so it survives opening a conversation. */
 export function useConversationsView() {
   const [range, setRangeState] = useState<RangeId>(() => readRange(RANGE_KEY))
-  const [search, setSearch] = useState('')
-  const q = useDebounced(search, 300)
+  const [search, setSearch] = useSearchText('conversationQ')
+  const { conversationQ: q = '' } = useLogsSearch().search
   const hours = rangeHours(range)
   const pages = useCursorPages('conversations', 25, `${hours}|${q}`)
   const setRange = (v: RangeId) => {
@@ -72,7 +72,7 @@ export function ConversationsTab({ view, privacy, onOpen }: { view: ReturnType<t
             }
           />
         ) : rows.length === 0 ? (
-          q.trim() ? (
+          q ? (
             <EmptyState
               icon={Filter}
               title={t('logs.noMatchTitle')}
@@ -193,7 +193,7 @@ function ConversationTable({ rows, labels, dimmed, onOpen }: { rows: Conversatio
 
 /** How many requests did not succeed, first so that it is never cut, then "12 requests over 16m 30s". */
 function Outcome({ c, id }: { c: ConversationSummary; id?: string }) {
-  const { t, lang } = useI18n()
+  const { t } = useI18n()
   return (
     <span id={id} className="block truncate text-xs text-muted-foreground">
       {c.errors > 0 && (
@@ -202,7 +202,7 @@ function Outcome({ c, id }: { c: ConversationSummary; id?: string }) {
         </>
       )}
       {c.cancelled > 0 && <>{t('logs.c.cancelled', { n: c.cancelled })} · </>}
-      {t('logs.c.over', { n: c.requests.toLocaleString(lang), d: length(c) })}
+      {t('logs.c.over', { n: count(c.requests), d: length(c) })}
     </span>
   )
 }

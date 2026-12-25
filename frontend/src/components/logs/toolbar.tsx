@@ -288,7 +288,7 @@ export function LogPageActions({ clearBody, canClear = true }: { clearBody: stri
       <IconAction label={privacyLabel} variant="outline" onClick={() => setPrivacy(!privacy)}>
         {privacy ? <EyeOff /> : <Eye />}
       </IconAction>
-      <Button variant="outline" className="h-9 text-[13px]" onClick={onClear} disabled={clear.isPending || !canClear}>
+      <Button variant="outline" onClick={onClear} disabled={clear.isPending || !canClear}>
         {clear.isPending ? <Loader2 className="animate-spin" /> : <Trash2 />}
         {t('logs.clear')}
       </Button>

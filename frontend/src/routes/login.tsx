@@ -1,4 +1,4 @@
-import { createFileRoute, useNavigate } from '@tanstack/react-router'
+import { createFileRoute, redirect, useNavigate } from '@tanstack/react-router'
 import { ArrowRight, Check, Eye, EyeOff, Loader2, Lock, Moon, Sun } from 'lucide-react'
 import { useState } from 'react'
 import { HalftoneField } from '@/components/app/halftone-field'
@@ -7,18 +7,28 @@ import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { ensureSession } from '@/lib/api'
 import { useAuth } from '@/lib/auth'
 import { LANGS, useI18n } from '@/lib/i18n'
 import { useTheme } from '@/lib/theme'
+import { consolePath } from '@/lib/console-path'
 import { cn } from '@/lib/utils'
 
-export const Route = createFileRoute('/login')({ component: LoginPage })
+export const Route = createFileRoute('/login')({
+  validateSearch: (s: Record<string, unknown>): { redirect?: string } => (typeof s.redirect === 'string' ? { redirect: s.redirect } : {}),
+  beforeLoad: async ({ search }) => {
+    // Back after signing in should not offer the form again.
+    if (typeof window !== 'undefined' && (await ensureSession())) throw redirect({ to: '/', href: consolePath(search.redirect), replace: true })
+  },
+  component: LoginPage,
+})
 
 function LoginPage() {
   const { t, lang, setLang } = useI18n()
   const { resolved, setTheme } = useTheme()
   const { login } = useAuth()
   const navigate = useNavigate()
+  const { redirect: back } = Route.useSearch()
   const [pw, setPw] = useState('')
   const [show, setShow] = useState(false)
   const [remember, setRemember] = useState(false)
@@ -34,7 +44,7 @@ function LoginPage() {
     const r = await login(pw, remember)
     setBusy(false)
     if (r === 'ok') {
-      navigate({ to: '/' })
+      navigate({ to: '/', href: consolePath(back), replace: true })
       return
     }
     setError(r === 'locked' ? t('login.locked') : r === 'wrong' ? t('login.wrong') : t('login.unreachable'))
@@ -52,7 +62,7 @@ function LoginPage() {
           <span className="font-display text-lg font-medium tracking-[-0.02em]">Kiro Gateway</span>
         </div>
         <div className="mt-[14vh] max-w-lg">
-          <h2 className="font-display text-[52px] leading-[1.04] font-medium tracking-[-0.04em] text-balance">{t('login.heroTitle')}</h2>
+          <p className="font-display text-[52px] leading-[1.04] font-medium tracking-[-0.04em] text-balance">{t('login.heroTitle')}</p>
           <p className="mt-5 max-w-md text-base leading-relaxed text-white/85">{t('login.heroText')}</p>
           <ul className="mt-7 space-y-2.5">
             {features.map((f) => (

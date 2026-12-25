@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { I18nProvider } from '@/lib/i18n'
 import { TablePagination, type TablePaginationProps } from './table-pagination'
 
@@ -16,7 +16,16 @@ function renderPager(props: Partial<TablePaginationProps> = {}) {
 const btn = (name: string) => screen.getByRole('button', { name })
 const queryBtn = (name: string) => screen.queryByRole('button', { name })
 
+/** Puts every element at `top` in the viewport; jsdom has no layout. */
+const placeAt = (top: number) => vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, top, 800, 900))
+
 describe('TablePagination', () => {
+  const scrollBy = vi.fn()
+  beforeEach(() => {
+    scrollBy.mockReset()
+    vi.stubGlobal('scrollBy', scrollBy)
+  })
+
   it('renders nothing when everything fits on the first page', () => {
     const { container } = renderPager({ total: 10, pageCount: 1 })
     expect(container).toBeEmptyDOMElement()
@@ -123,6 +132,27 @@ describe('TablePagination', () => {
     unmount()
     renderPager({ onPageSize: vi.fn() })
     expect(screen.getByRole('combobox', { name: 'Rows per page' })).toHaveTextContent('25')
+  })
+
+  it('goes back to the top of the list on another page, when that is out of view', () => {
+    renderPager({ page: 2 })
+    placeAt(100)
+    fireEvent.click(btn('Next page'))
+    expect(scrollBy).not.toHaveBeenCalled()
+    placeAt(-900)
+    fireEvent.click(btn('Next page'))
+    expect(scrollBy).toHaveBeenCalledExactlyOnceWith({ top: -980 })
+  })
+
+  it('does not scroll when the rows or the page size change', () => {
+    placeAt(-900)
+    const { rerender, onPage } = renderPager({ page: 2 })
+    rerender(
+      <I18nProvider>
+        <TablePagination page={1} pageCount={2} pageSize={50} total={101} onPage={onPage} />
+      </I18nProvider>,
+    )
+    expect(scrollBy).not.toHaveBeenCalled()
   })
 
   it('marks the footer busy', () => {

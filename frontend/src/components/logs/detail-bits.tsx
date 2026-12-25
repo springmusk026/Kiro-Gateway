@@ -2,7 +2,7 @@ import { Fragment, useRef, useState, type ReactNode, type RefObject } from 'reac
 import { CopyButton } from '@/components/app/copy-button'
 import { Figure, RuleList, StatusText, Tile } from '@/components/app/figure'
 import { SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
-import { compact, timeAgo, usd } from '@/lib/format'
+import { compact, count, timeAgo, usd } from '@/lib/format'
 import { useI18n } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 import { exactTime, fmtMs } from './history-bits'
@@ -184,7 +184,7 @@ function LongValue({ value }: { value: string }) {
     <Fragment>
       <span className={cn(open ? 'block' : 'line-clamp-3')}>{value}</span>
       <button type="button" className="mt-1 min-h-6 cursor-pointer font-sans text-xs font-medium text-primary hover:underline" onClick={() => setOpen(!open)}>
-        {open ? t('logs.h.showLess') : t('logs.h.showMore', { n: value.length.toLocaleString() })}
+        {open ? t('logs.h.showLess') : t('logs.h.showMore', { n: count(value.length) })}
       </button>
     </Fragment>
   )

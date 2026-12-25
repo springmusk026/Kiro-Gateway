@@ -59,7 +59,7 @@ function Root() {
                 <Outlet />
               </ConfirmProvider>
             </AuthProvider>
-            <Toaster closeButton position="bottom-right" />
+            <Toaster closeButton position="top-right" offset={{ top: 76 }} mobileOffset={{ top: 72 }} />
           </TooltipProvider>
         </I18nProvider>
       </ThemeProvider>

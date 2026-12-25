@@ -2,9 +2,10 @@ import { Activity } from 'lucide-react'
 import { useMemo } from 'react'
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis, type TooltipContentProps } from 'recharts'
 import { EmptyState } from '@/components/app/empty-state'
+import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { fmtMs } from '@/components/logs/history-bits'
-import { compact } from '@/lib/format'
+import { compact, count } from '@/lib/format'
 import { useI18n } from '@/lib/i18n'
 import { useUsageSeries } from '@/lib/queries.history'
 
@@ -39,12 +40,12 @@ function ChartTooltip({ active, payload }: Partial<TooltipContentProps<number, s
           <span className="size-2 rounded-sm bg-chart-1" />
           {t('overview.success')}
         </dt>
-        <dd className="text-right font-medium">{r.ok.toLocaleString()}</dd>
+        <dd className="text-right font-medium">{count(r.ok)}</dd>
         <dt className="flex items-center gap-1.5">
           <span className="size-2 rounded-sm bg-destructive" />
           {t('overview.errors')}
         </dt>
-        <dd className="text-right font-medium">{r.err.toLocaleString()}</dd>
+        <dd className="text-right font-medium">{count(r.err)}</dd>
         {total > 0 && (
           <>
             <dt className="mt-1 border-t pt-1 text-muted-foreground">{t('overview.u.tokensInOut')}</dt>
@@ -89,7 +90,8 @@ export function UsageChart({ range }: { range: OverviewRange }) {
     const start = Math.floor((now - hours * 3600) / bucket) * bucket
     const rows: Row[] = []
     const fmt: Intl.DateTimeFormatOptions =
-      bucket >= 86400 ? { month: 'short', day: 'numeric' } : bucket >= 3600 * 6 ? { month: 'short', day: 'numeric', hour: '2-digit' } : { hour: '2-digit', minute: '2-digit' }
+      // Day buckets start at midnight UTC; local time would name the day before west of it.
+      bucket >= 86400 ? { month: 'short', day: 'numeric', timeZone: 'UTC' } : bucket >= 3600 * 6 ? { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' } : { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }
     for (let ts = start; ts <= end; ts += bucket) {
       const r = byTime.get(ts) ?? { t: ts, label: '', ok: 0, err: 0, input: 0, output: 0, credits: 0, latency: 0 }
       r.label = new Date(ts * 1000).toLocaleString(lang, fmt)
@@ -101,6 +103,20 @@ export function UsageChart({ range }: { range: OverviewRange }) {
   const labels = useMemo(() => new Map(data.map((r) => [r.t, r.label])), [data])
 
   if (series.isLoading) return <Skeleton className="h-64 w-full" />
+  if (series.isError && !series.data) {
+    return (
+      <EmptyState
+        icon={Activity}
+        title={t('overview.u.failed')}
+        description={series.error.message}
+        action={
+          <Button variant="outline" size="sm" onClick={() => series.refetch()}>
+            {t('common.retry')}
+          </Button>
+        }
+      />
+    )
+  }
   const total = data.reduce((s, r) => s + r.ok + r.err, 0)
   if (!total) {
     return <EmptyState icon={Activity} title={t('overview.u.noTraffic')} description={t('overview.noTrafficHint')} />
@@ -109,7 +125,7 @@ export function UsageChart({ range }: { range: OverviewRange }) {
     <div className="h-64 w-full">
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={data} margin={{ top: 8, right: 8, left: -20, bottom: 0 }} barCategoryGap="22%">
-          <CartesianGrid vertical={false} stroke="var(--border)"  />
+          <CartesianGrid vertical={false} stroke="var(--border)" />
           <XAxis
             /* Keyed by time: over 24 hours the first and last bucket share a label. */
             dataKey="t"

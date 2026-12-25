@@ -42,7 +42,7 @@ function ModelsPage() {
           <TabsTrigger value="aliases">
             <Shuffle className="max-sm:hidden" />
             {t('models.tabAliases')}
-            {aliasCount > 0 && <span className="text-xs font-normal text-muted-foreground tabular">{aliasCount}</span>}
+            {aliasCount > 0 && <span className="text-xs font-normal text-muted-foreground tabular dark:in-data-[state=active]:text-stone-300">{aliasCount}</span>}
             {unsaved.aliases && <UnsavedDot />}
           </TabsTrigger>
           <TabsTrigger value="thinking">

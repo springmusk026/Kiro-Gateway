@@ -218,6 +218,34 @@ function LangMenu() {
   )
 }
 
+/** Settings sections by name and by what people call the things in them. */
+const SETTINGS: { hash: string; label: MessageKey; desc: MessageKey; words: string[] }[] = [
+  { hash: 'security', label: 'settings.secSecurity', desc: 'settings.secSecurityDesc', words: ['password', 'verification', 'require key'] },
+  { hash: 'routing', label: 'settings.secRouting', desc: 'settings.secRoutingDesc', words: ['endpoint', 'protocol', 'overage'] },
+  { hash: 'budgets', label: 'cost.secBudgets', desc: 'cost.secBudgetsDesc', words: ['budget', 'cap', 'webhook', 'credit price', 'cost'] },
+  { hash: 'prompt-filter', label: 'settings.secFilter', desc: 'settings.promptFilterDesc', words: ['filter', 'rules'] },
+  { hash: 'network', label: 'settings.secNetwork', desc: 'settings.secNetworkDesc', words: ['proxy', 'socks'] },
+  { hash: 'logging', label: 'settings.secLogging', desc: 'settings.secLoggingDesc', words: ['retention', 'postgres', 'database', 'migration'] },
+  { hash: 'maintenance', label: 'settings.secMaintenance', desc: 'settings.secMaintenanceDesc', words: ['version', 'reset', 'environment'] },
+]
+const WORDS: Record<string, string[]> = {
+  '/analytics': ['cost', 'latency', 'errors', 'cache', 'savings'],
+  '/accounts': ['pool', 'credits', 'login', 'quota'],
+  '/models': ['catalog', 'alias', 'mapping', 'fallback', 'thinking', 'price'],
+  '/playground': ['chat', 'test'],
+  '/keys': ['api key', 'client', 'endpoint', 'claude code', 'codex', 'connect'],
+  '/logs': ['requests', 'history', 'conversations', 'audit', 'errors'],
+}
+
+/** Plain matching: the start of the label first, then anywhere in it, then the keywords. */
+function rank(value: string, search: string, keywords?: string[]): number {
+  const q = search.trim().toLowerCase()
+  const label = value.toLowerCase()
+  if (label.startsWith(q)) return 1
+  if (label.includes(q)) return 0.8
+  return keywords?.some((k) => k.toLowerCase().includes(q)) ? 0.5 : 0
+}
+
 function CommandMenu({ open, setOpen }: { open: boolean; setOpen: (v: boolean) => void }) {
   const { t, setLang } = useI18n()
   const { resolved, setTheme } = useTheme()
@@ -238,32 +266,47 @@ function CommandMenu({ open, setOpen }: { open: boolean; setOpen: (v: boolean) =
     fn()
   }
   return (
-    <CommandDialog open={open} onOpenChange={setOpen} title={t('cmd.placeholder')}>
+    <CommandDialog filter={rank} open={open} onOpenChange={setOpen} title={t('cmd.placeholder')}>
       <CommandInput placeholder={t('cmd.placeholder')} />
       <CommandList>
         <CommandEmpty>{t('cmd.empty')}</CommandEmpty>
         <CommandGroup heading={t('cmd.pages')}>
           {NAV.flatMap((g) => g.items).map((item) => (
-            <CommandItem key={item.to} value={t(item.label) + ' ' + t(item.desc)} onSelect={() => run(() => navigate({ to: item.to }))}>
+            <CommandItem key={item.to} value={t(item.label)} keywords={[...(WORDS[item.to] ?? []), t(item.desc)]} onSelect={() => run(() => navigate({ to: item.to }))}>
               <item.icon />
-              <span>{t(item.label)}</span>
-              <span className="ml-auto truncate pl-4 text-xs text-muted-foreground">{t(item.desc)}</span>
+              <span className="shrink-0">{t(item.label)}</span>
+              <span className="ml-auto hidden truncate pl-4 text-xs text-muted-foreground sm:block">{t(item.desc)}</span>
+            </CommandItem>
+          ))}
+        </CommandGroup>
+        <CommandSeparator />
+        <CommandGroup heading={t('nav.settings')}>
+          {SETTINGS.map((s) => (
+            <CommandItem
+              key={s.hash}
+              value={t(s.label)}
+              keywords={[...s.words, t(s.desc)]}
+              onSelect={() => run(() => navigate({ to: '/settings', hash: s.hash }))}
+            >
+              <Settings />
+              <span className="shrink-0">{t(s.label)}</span>
+              <span className="ml-auto hidden truncate pl-4 text-xs text-muted-foreground sm:block">{t(s.desc)}</span>
             </CommandItem>
           ))}
         </CommandGroup>
         <CommandSeparator />
         <CommandGroup heading={t('cmd.actions')}>
-          <CommandItem onSelect={() => run(() => setTheme(resolved === 'dark' ? 'light' : 'dark'))}>
+          <CommandItem value={t('cmd.toggleTheme')} keywords={['theme', 'light', 'dark']} onSelect={() => run(() => setTheme(resolved === 'dark' ? 'light' : 'dark'))}>
             {resolved === 'dark' ? <Sun /> : <Moon />}
             {t('cmd.toggleTheme')}
           </CommandItem>
           {LANGS.map((l) => (
-            <CommandItem key={l.id} value={'language ' + l.label} onSelect={() => run(() => setLang(l.id))}>
+            <CommandItem key={l.id} value={l.label} keywords={['language', l.id]} onSelect={() => run(() => setLang(l.id))}>
               <Languages />
               {l.label}
             </CommandItem>
           ))}
-          <CommandItem onSelect={() => run(logout)}>
+          <CommandItem value={t('common.logout')} keywords={['logout', 'log out', 'exit']} onSelect={() => run(logout)}>
             <LogOut />
             {t('common.logout')}
           </CommandItem>

@@ -7,7 +7,7 @@ import { TablePagination } from '@/components/app/table-pagination'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { usePagination } from '@/hooks/use-pagination'
-import { compact, usd } from '@/lib/format'
+import { compact, count, usd } from '@/lib/format'
 import { useI18n } from '@/lib/i18n'
 import { useConversation } from '@/lib/queries.history'
 import type { RequestRecord, StorageInfo } from '@/lib/types'
@@ -22,7 +22,7 @@ const sum = (rows: RequestRecord[], pick: (r: RequestRecord) => number | undefin
 const PAUSE_MS = 60_000
 
 export function ConversationView({ id, headingRef, privacy, storage, onBack }: { id: string; headingRef: RefObject<HTMLHeadingElement | null>; privacy: boolean; storage: StorageInfo; onBack: () => void }) {
-  const { t, lang } = useI18n()
+  const { t } = useI18n()
   const labels = useRecordLabels(privacy)
   const conv = useConversation(id)
   const reqs = useMemo(() => conv.data?.requests ?? [], [conv.data])
@@ -73,7 +73,7 @@ export function ConversationView({ id, headingRef, privacy, storage, onBack }: {
       ) : (
         <>
           <SpecGrid className="border-y py-5 sm:grid-cols-4 xl:grid-cols-8">
-            <Spec label={t('logs.c.colRequests')}>{reqs.length.toLocaleString(lang)}</Spec>
+            <Spec label={t('logs.c.colRequests')}>{count(reqs.length)}</Spec>
             <Spec label={t('logs.c.failed')} tone={errors ? 'danger' : 'default'}>
               {errors}
             </Spec>

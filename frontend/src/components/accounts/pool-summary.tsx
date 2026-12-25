@@ -31,6 +31,8 @@ export function PoolSummary({
   const pool = data?.pool
   const enabled = accounts.filter((a) => a.enabled && !isBanned(a)).length
   const totals = pool?.withLimit ? pool : own
+  // From the credits left, not from the gateway's `ratio`, which also counts use beyond an account's limit.
+  const leftPct = (100 * totals.remaining) / totals.limit
 
   return (
     <Tile className="space-y-6 sm:p-6">
@@ -43,10 +45,10 @@ export function PoolSummary({
             unit={t('accounts.usage.of', { limit: creditCount(totals.limit) })}
           />
           <div className="min-w-0 space-y-2.5 lg:pb-0.5">
-            <Meter remaining value={totals.ratio * 100} label={t('cost.poolTitle')} className="h-2" />
+            <Meter remaining value={100 - leftPct} label={t('cost.poolTitle')} className="h-2" />
             <div className="flex flex-wrap justify-between gap-x-6 gap-y-1 text-[13px] text-muted-foreground">
               <span className="tabular">
-                {t('accounts.usage.poolLeft', { pct: Math.max(0, 100 - totals.ratio * 100).toFixed(1) })}
+                {t('accounts.usage.poolLeft', { pct: leftPct.toFixed(1) })}
                 {totals.withLimit < enabled && ` · ${t('accounts.usage.poolKnown', { n: totals.withLimit, total: enabled })}`}
               </span>
               {!!pool?.saturated && (
@@ -78,7 +80,18 @@ export function PoolSummary({
             return (
               <ToggleGroupItem key={f} value={f} className="gap-1.5 px-3.5">
                 {t(`accounts.filter.${f}`)}
-                <span className={cn('tabular font-normal', f === 'attention' && n > 0 ? 'font-medium text-warning' : 'text-muted-foreground')}>{n}</span>
+                <span
+                  className={cn(
+                    'tabular font-normal',
+                    f === 'attention' && n > 0
+                      ? 'font-medium text-warning'
+                      : f === status
+                        ? 'text-muted-foreground dark:text-stone-300'
+                        : 'text-muted-foreground',
+                  )}
+                >
+                  {n}
+                </span>
               </ToggleGroupItem>
             )
           })}

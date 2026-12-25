@@ -89,7 +89,7 @@ becomes a list of rows, not a sideways scroll.
   the area (`accounts.…`). Chinese and Vietnamese fall back to English.
 - Shared building blocks: `PageHeader`, `SectionTitle`, `Figure`, `SpecGrid`,
   `Tile`, `RuleList`, `Meter`, `StatusText`, `TextLink`, `EmptyState`, `CopyButton`,
-  `CodeBlock`/`InlineCode`, `useConfirm`, formatting helpers in `lib/format.ts`.
+  `CodeBlock`, `useConfirm`, formatting helpers in `lib/format.ts`.
 
 ## Accessibility
 - Every icon-only button has `aria-label` (and usually a `Tooltip`).

@@ -1,6 +1,7 @@
 import { Figure, SectionTitle, Spec, SpecGrid, Tile } from '@/components/app/figure'
 import { fmtMs } from '@/components/logs/history-bits'
 import { Card, CardContent } from '@/components/ui/card'
+import { count } from '@/lib/format'
 import { useI18n } from '@/lib/i18n'
 import type { AnalyticsReport } from '@/lib/types'
 import { LatencyChart, type SeriesRow } from './charts'
@@ -14,9 +15,9 @@ export function SpeedSection({ report, rows }: { report: AnalyticsReport; rows: 
   const { t } = useI18n()
   const s = report.summary
   const p = report.previous
-  const count = (cur: number, prev: number) => (
+  const compared = (cur: number, prev: number) => (
     <span className="flex flex-wrap items-baseline gap-x-2">
-      {cur.toLocaleString()}
+      {count(cur)}
       <Delta cur={cur} prev={prev} watch="up" />
     </span>
   )
@@ -56,11 +57,11 @@ export function SpeedSection({ report, rows }: { report: AnalyticsReport; rows: 
                 <Delta cur={ratio(s.retried, s.requests)} prev={ratio(p.retried, p.requests)} watch="up" points />
               </span>
               <span className="block text-xs font-normal whitespace-normal text-muted-foreground">
-                {t('analytics.kpi.retriedHint', { n: s.retried.toLocaleString(), a: s.avgAttempts ? s.avgAttempts.toFixed(2) : '–' })}
+                {t('analytics.kpi.retriedHint', { n: count(s.retried), a: s.avgAttempts ? s.avgAttempts.toFixed(2) : '–' })}
               </span>
             </Spec>
-            <Spec label={t('analytics.mini.throttled')}>{count(s.throttled, p.throttled)}</Spec>
-            <Spec label={t('analytics.mini.clientErrors')}>{count(s.clientErrors, p.clientErrors)}</Spec>
+            <Spec label={t('analytics.mini.throttled')}>{compared(s.throttled, p.throttled)}</Spec>
+            <Spec label={t('analytics.mini.clientErrors')}>{compared(s.clientErrors, p.clientErrors)}</Spec>
           </SpecGrid>
         </Tile>
       </div>

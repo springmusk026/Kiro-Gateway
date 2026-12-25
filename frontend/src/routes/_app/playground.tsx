@@ -1,11 +1,12 @@
-import { createFileRoute, useNavigate } from '@tanstack/react-router'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { createFileRoute, useNavigate, useRouter } from '@tanstack/react-router'
+import { useEffect, useMemo, useRef } from 'react'
 import { toast } from 'sonner'
 import { CurlButton, SettingsSheet, SettingsTile } from '@/components/playground/controls'
 import { Composer } from '@/components/playground/composer'
 import { Conversation } from '@/components/playground/conversation'
+import { clearConversation, clearOnSignOut, setConversation, useConversation } from '@/components/playground/conversation-store'
 import { curlCommand } from '@/components/playground/curl'
-import { chatParams, usePrefs } from '@/components/playground/prefs'
+import { chatParams, resolvePrefs, usePrefs } from '@/components/playground/prefs'
 import { takePrefill } from '@/components/playground/prefill'
 import { SettingsPanel } from '@/components/playground/settings-panel'
 import { StartHeading, Suggestions } from '@/components/playground/start'
@@ -33,11 +34,17 @@ function PlaygroundPage() {
   const navigate = useNavigate()
   const { data: catalog } = useModels()
   const models = useMemo(() => (catalog?.models ?? []).filter((m) => m.enabled).map((m) => m.id), [catalog])
-  const { prefs, set, setPrefs } = usePrefs(search.model)
-  const { turns, setTurns, busy, send, regenerate, stop } = useChat(prefs)
-  const [input, setInput] = useState('')
+  const { prefs: stored, set, setPrefs } = usePrefs(search.model)
+  const model = catalog?.models.find((m) => m.id === stored.model)
+  // What the page shows, sends and copies is what this model accepts.
+  const prefs = resolvePrefs(stored, model)
+  const { turns, busy, send, regenerate, stop } = useChat(prefs)
+  const { input } = useConversation()
+  const setInput = (text: string) => setConversation({ input: text })
   const field = useRef<HTMLTextAreaElement>(null)
   const empty = !turns.length
+  const router = useRouter()
+  useEffect(() => clearOnSignOut(router), [router])
 
   // A model that is no longer listed is replaced, unless it came with a request from Request logs.
   const handedOver = useRef<string | null>(null)
@@ -76,8 +83,7 @@ function PlaygroundPage() {
     const pending = msgs.length && msgs[msgs.length - 1].role === 'user' ? msgs.pop()!.content : ''
     handedOver.current = p.model || null
     setPrefs((prev) => ({ ...prev, model: p.model || prev.model, protocol: p.protocol, system: p.system }))
-    setTurns(msgs)
-    setInput(pending)
+    setConversation({ turns: msgs, input: pending })
     toast.success(t('playground.prefilled', { n: p.messages.length }), {
       description: p.stripped ? t('playground.prefillStripped', { n: p.stripped }) : undefined,
     })
@@ -96,7 +102,7 @@ function PlaygroundPage() {
     await copyText(curlCommand(chatParams(prefs, messages.length ? messages : [{ role: 'user', content: 'Hello' }]), window.location.origin))
   }
 
-  const settings = <SettingsPanel prefs={prefs} set={set} model={catalog?.models.find((m) => m.id === prefs.model)} />
+  const settings = <SettingsPanel prefs={prefs} set={set} model={model} />
 
   return (
     // The page is as tall as the space under the header (4rem) and inside the page padding.
@@ -107,7 +113,7 @@ function PlaygroundPage() {
             <StartHeading noModels={!!catalog && !models.length} />
           </div>
         ) : (
-          <Conversation turns={turns} busy={busy} onRetry={thenFocus(regenerate)} onClear={thenFocus(() => setTurns([]))} />
+          <Conversation turns={turns} busy={busy} onRetry={thenFocus(regenerate)} onClear={thenFocus(clearConversation)} />
         )}
         <Composer
           inputRef={field}

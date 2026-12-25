@@ -74,9 +74,9 @@ export const RANGES: { id: RangeId; hours: number; label: MessageKey }[] = [
 ]
 
 const isRange = (v: string | null): v is RangeId => RANGES.some((r) => r.id === v)
-export const readRange = (key: string): RangeId => {
+export const readRange = (key: string, fallback: RangeId = '24h'): RangeId => {
   const v = readLocal(key)
-  return isRange(v) ? v : '24h'
+  return isRange(v) ? v : fallback
 }
 export const rangeHours = (id: RangeId) => RANGES.find((r) => r.id === id)!.hours
 

@@ -24,9 +24,13 @@ export function ActivityFeed({ logs }: { logs: RequestLog[] }) {
     const added = keys.filter((k) => !prev.has(k))
     if (!added.length) return
     setFresh(new Set(added))
+  }, [logs])
+  // On its own, so that a poll without news cannot cancel it.
+  useEffect(() => {
+    if (!fresh.size) return
     const id = setTimeout(() => setFresh(new Set()), 2200)
     return () => clearTimeout(id)
-  }, [logs])
+  }, [fresh])
 
   if (!rows.length) return <EmptyState icon={Radio} title={t('overview.noActivity')} />
   return (

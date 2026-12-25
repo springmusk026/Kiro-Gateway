@@ -15,6 +15,7 @@ import {
 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react'
 import { toast } from 'sonner'
+import { useConfirm } from '@/components/app/confirm'
 import { CopyButton } from '@/components/app/copy-button'
 import { Figure, Meter, RuleList, RuleRow, Spec, SpecGrid } from '@/components/app/figure'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
@@ -28,7 +29,7 @@ import { Slider } from '@/components/ui/slider'
 import { Switch } from '@/components/ui/switch'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { compact, dateTime, maskEmail, timeAgo } from '@/lib/format'
+import { compact, count, dateTime, maskEmail, timeAgo } from '@/lib/format'
 import { useI18n } from '@/lib/i18n'
 import {
   accountApi,
@@ -57,6 +58,7 @@ import {
   usePrivacyMode,
   type PoolAccount,
 } from './lib'
+import { useLeaveGuard } from '@/hooks/use-leave-guard'
 import { useReturnFocus } from '@/hooks/use-return-focus'
 
 function Section({
@@ -115,9 +117,22 @@ export function AccountDetailSheet({
 }) {
   const { t } = useI18n()
   const act = useAccountActions()
+  const confirm = useConfirm()
   const returnFocus = useReturnFocus(!!account)
+  const [unsaved, setUnsaved] = useState(false)
+  const close = async () => {
+    const ok =
+      !unsaved ||
+      (await confirm({
+        title: t('accounts.detail.closeTitle'),
+        description: t('accounts.detail.closeBody'),
+        confirmLabel: t('accounts.detail.discard'),
+        destructive: true,
+      }))
+    if (ok) onClose()
+  }
   return (
-    <Sheet open={!!account} onOpenChange={(o) => !o && onClose()}>
+    <Sheet open={!!account} onOpenChange={(o) => !o && close()}>
       <SheetContent className="w-full gap-0 p-0 sm:max-w-[36rem]" onCloseAutoFocus={returnFocus}>
         {account && (
           <>
@@ -145,8 +160,9 @@ export function AccountDetailSheet({
                   <TabsContent value="overview" className="mt-0 space-y-9">
                     <OverviewTab account={account} />
                   </TabsContent>
-                  <TabsContent value="settings" className="mt-0 space-y-9">
-                    <SettingsForm key={account.id} account={account} />
+                  {/* Stays mounted, so edits survive a look at another tab. */}
+                  <TabsContent value="settings" forceMount hidden={tab !== 'settings'} className="mt-0 space-y-9">
+                    <SettingsForm key={account.id} account={account} onUnsaved={setUnsaved} />
                     <OverageSection account={account} reveal={section === 'overages'} />
                   </TabsContent>
                   <TabsContent value="models" className="mt-0 space-y-9">
@@ -282,9 +298,9 @@ function OverviewTab({ account: a }: { account: PoolAccount }) {
 
       <Section title={t('accounts.detail.stats')} description={!a.enabled ? t('accounts.detail.statsDisabled') : undefined}>
         <SpecGrid className="sm:grid-cols-3">
-          <Spec label={t('accounts.detail.requests')}>{a.requestCount.toLocaleString()}</Spec>
+          <Spec label={t('accounts.detail.requests')}>{count(a.requestCount)}</Spec>
           <Spec label={t('accounts.detail.errors')} tone={a.requestCount > 0 && a.errorCount / a.requestCount >= ERROR_SHARE ? 'danger' : 'default'}>
-            {a.errorCount.toLocaleString()}
+            {count(a.errorCount)}
           </Spec>
           <Spec label={t('accounts.col.lastUsed')}>{a.lastUsed ? timeAgo(a.lastUsed, lang) : t('common.never')}</Spec>
           <Spec label={t('accounts.detail.tokens')}>{compact(a.totalTokens)}</Spec>
@@ -334,7 +350,7 @@ function OverviewTab({ account: a }: { account: PoolAccount }) {
   )
 }
 
-function SettingsForm({ account: a }: { account: Account }) {
+function SettingsForm({ account: a, onUnsaved }: { account: Account; onUnsaved: (unsaved: boolean) => void }) {
   const { t } = useI18n()
   const update = useUpdateAccount()
   const [nickname, setNickname] = useState(a.nickname)
@@ -352,6 +368,11 @@ function SettingsForm({ account: a }: { account: Account }) {
     return p
   }, [nickname, weight, proxyURL, machineId, a])
   const dirty = Object.keys(patch).length > 0
+  useLeaveGuard(dirty, t('accounts.detail.leaveBody'))
+  useEffect(() => {
+    onUnsaved(dirty)
+    return () => onUnsaved(false)
+  }, [dirty, onUnsaved])
   const proxyErr = proxyURL.trim() && !PROXY_RE.test(proxyURL.trim()) ? t('accounts.detail.proxyError') : ''
   const midErr =
     patch.machineId !== undefined && patch.machineId !== '' && !MACHINE_ID_RE.test(patch.machineId)

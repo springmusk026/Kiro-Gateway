@@ -1,15 +1,12 @@
 import { Meter } from '@/components/app/figure'
-import { compact } from '@/lib/format'
+import { compact, count } from '@/lib/format'
 import { useI18n } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
-
-/** Whole numbers, grouped the same way in every language, to match `compact` and `fmtCredits`. */
-export const fmtCount = (n: number) => n.toLocaleString('en-US')
 
 /** Whole credits from 1,000 up, so a value near its limit does not round onto it. */
 export const fmtCredits = (n: number) => {
   if (n >= 10_000) return compact(n)
-  if (n >= 1000) return fmtCount(Math.floor(n))
+  if (n >= 1000) return count(Math.floor(n))
   return n.toFixed(Number.isInteger(n) ? 0 : n < 10 ? 2 : 1)
 }
 

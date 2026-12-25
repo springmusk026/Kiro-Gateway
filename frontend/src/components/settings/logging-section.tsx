@@ -6,6 +6,7 @@ import { parseBackend } from '@/components/logs/history-bits'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Input } from '@/components/ui/input'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { count } from '@/lib/format'
 import { useI18n } from '@/lib/i18n'
 import { useStorageInfo, useUpdateLogging } from '@/lib/queries.history'
 import type { LoggingSettings } from '@/lib/types'
@@ -58,13 +59,13 @@ export function StorageCard() {
                 <StatusText tone={unhealthy ? 'warning' : 'success'}>{unhealthy ? t('settings.recLosing') : t('settings.recOk')}</StatusText>
               </div>
               <SpecGrid className="mt-4 sm:grid-cols-4">
-                <Spec label={t('settings.recWritten')}>{rec.written.toLocaleString()}</Spec>
-                <Spec label={t('settings.recQueued')}>{rec.queued.toLocaleString()}</Spec>
+                <Spec label={t('settings.recWritten')}>{count(rec.written)}</Spec>
+                <Spec label={t('settings.recQueued')}>{count(rec.queued)}</Spec>
                 <Spec label={t('settings.recDropped')} tone={rec.dropped > 0 ? 'warning' : 'default'}>
-                  {rec.dropped.toLocaleString()}
+                  {count(rec.dropped)}
                 </Spec>
                 <Spec label={t('settings.recFailed')} tone={rec.failed > 0 ? 'warning' : 'default'}>
-                  {rec.failed.toLocaleString()}
+                  {count(rec.failed)}
                 </Spec>
               </SpecGrid>
             </div>

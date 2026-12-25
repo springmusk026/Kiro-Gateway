@@ -6,7 +6,7 @@ import { shortUA } from '@/components/logs/history-bits'
 import { ENDPOINT_LABEL } from '@/components/logs/log-meta'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { compact, maskEmail } from '@/lib/format'
+import { compact, count, maskEmail } from '@/lib/format'
 import { useI18n } from '@/lib/i18n'
 import { useUsageBy } from '@/lib/queries.history'
 import { useApiKeys } from '@/lib/queries.settings'
@@ -79,7 +79,7 @@ export function UsageBreakdown({ hours }: { hours: number }) {
                   >
                     {l.text}
                   </span>
-                  <span className="shrink-0 tabular text-muted-foreground">{g.requests.toLocaleString()}</span>
+                  <span className="shrink-0 tabular text-muted-foreground">{count(g.requests)}</span>
                 </div>
                 <div className="flex h-1.5 overflow-hidden rounded-full bg-tile-strong">
                   <div

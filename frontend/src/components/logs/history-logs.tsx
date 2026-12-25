@@ -1,5 +1,5 @@
-import { getRouteApi } from '@tanstack/react-router'
-import { useEffect, useRef, useState, type RefObject } from 'react'
+import { useNavigate } from '@tanstack/react-router'
+import { useEffect, useRef, type RefObject } from 'react'
 import { PageHeader } from '@/components/app/page-header'
 import { usePrivacyMode } from '@/components/accounts/lib'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -8,37 +8,30 @@ import type { StorageInfo } from '@/lib/types'
 import { AuditTab, useAuditView } from './audit-tab'
 import { ConversationView } from './conversation-view'
 import { ConversationsTab, useConversationsView } from './conversations-tab'
-import { readLocal, writeLocal } from './history-bits'
+import { useLogsSearch } from './hooks'
 import { RequestsTab, useRequestsView } from './requests-tab'
+import type { LogsTab } from './search'
 import { LogPageActions } from './toolbar'
-
-const TAB_KEY = 'kiro_logs_tab'
-const route = getRouteApi('/_app/logs')
 
 /** Logs page backed by the PostgreSQL request history and audit log. */
 export function HistoryLogs({ storage }: { storage: StorageInfo }) {
   const { t } = useI18n()
   const [privacy] = usePrivacyMode()
-  const [tabState, setTabState] = useState(() => readLocal(TAB_KEY) ?? 'requests')
-  const { conversation } = route.useSearch()
-  const navigate = route.useNavigate()
-  const tab = conversation ? 'conversations' : tabState
+  const { search, update } = useLogsSearch()
+  const { conversation } = search
+  const navigate = useNavigate({ from: '/logs' })
+  const tab = conversation ? 'conversations' : (search.tab ?? 'requests')
   const requests = useRequestsView()
   const conversations = useConversationsView()
   const audit = useAuditView()
   const heading = useRef<HTMLHeadingElement>(null)
   const { root, lastRow } = useConversationFocus(conversation, heading)
-  const closeConversation = () => navigate({ search: {} })
+  const showConversation = (id?: string) => navigate({ search: (prev) => ({ ...prev, conversation: id }) })
   const openConversation = (id: string) => {
     lastRow.current = id
-    navigate({ search: { conversation: id } })
+    showConversation(id)
   }
-
-  const setTab = (v: string) => {
-    setTabState(v)
-    writeLocal(TAB_KEY, v)
-    if (conversation) closeConversation()
-  }
+  const setTab = (v: string) => update({ tab: v === 'requests' ? undefined : (v as LogsTab), conversation: undefined })
 
   return (
     <div ref={root} className="space-y-6">
@@ -55,7 +48,7 @@ export function HistoryLogs({ storage }: { storage: StorageInfo }) {
         </TabsContent>
         <TabsContent value="conversations">
           {conversation ? (
-            <ConversationView id={conversation} headingRef={heading} privacy={privacy} storage={storage} onBack={closeConversation} />
+            <ConversationView id={conversation} headingRef={heading} privacy={privacy} storage={storage} onBack={() => showConversation()} />
           ) : (
             <ConversationsTab view={conversations} privacy={privacy} onOpen={openConversation} />
           )}
