@@ -76,6 +76,22 @@ function useActivePath() {
   return p === '' ? '/' : p
 }
 
+/*
+ * IconControl is a round, hairline-bordered icon button: the shape the header
+ * and toolbars use for actions that have no label. It tints with the accent
+ * on hover so the target is obvious without a filled background, and it
+ * presses like every other control.
+ */
+function IconControl({ className, ...props }: React.ComponentProps<typeof Button>) {
+  return (
+    <Button
+      variant="outline"
+      className={cn('rounded-full text-foreground shadow-none hover:border-ring/40 hover:bg-accent hover:text-accent-foreground', className)}
+      {...props}
+    />
+  )
+}
+
 function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
   const { t } = useI18n()
   const active = useActivePath()
@@ -83,7 +99,7 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
     <nav className="flex flex-col gap-5">
       {NAV.map((group) => (
         <div key={group.section}>
-          <p className="px-3 pb-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground/80">
+          <p className="px-3 pb-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
             {t(group.section)}
           </p>
           <ul className="flex flex-col gap-0.5">
@@ -94,19 +110,19 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
                   <Link
                     to={item.to}
                     onClick={onNavigate}
+                    aria-current={isActive ? 'page' : undefined}
                     className={cn(
-                      'group relative flex h-9 items-center gap-3 rounded-lg px-3 text-sm font-medium text-sidebar-foreground/75 transition-colors',
-                      'hover:bg-sidebar-accent/70 hover:text-sidebar-foreground',
-                      isActive && 'bg-sidebar-accent text-sidebar-accent-foreground hover:bg-sidebar-accent',
+                      /* A row answers the pointer with the accent colour and a tint,
+                         the way a link does, and the current page is the ink pill. */
+                      'group flex h-10 items-center gap-3 rounded-full px-3 text-sm font-medium text-sidebar-foreground transition-colors duration-150',
+                      'hover:bg-sidebar-accent hover:text-sidebar-primary',
+                      isActive && 'bg-sidebar-ink text-sidebar-ink-foreground hover:bg-sidebar-ink hover:text-sidebar-ink-foreground',
                     )}
                   >
-                    <span
-                      className={cn(
-                        'absolute left-0 top-1/2 h-4 w-[3px] -translate-y-1/2 rounded-full bg-sidebar-primary transition-all duration-300',
-                        isActive ? 'opacity-100' : 'h-0 opacity-0',
-                      )}
+                    <item.icon
+                      className={cn('size-[18px] transition-transform duration-150 ease-out', !isActive && 'group-hover:scale-110')}
+                      strokeWidth={isActive ? 2.2 : 1.9}
                     />
-                    <item.icon className={cn('size-[17px] transition-transform group-hover:scale-110', isActive && 'text-sidebar-primary')} />
                     {t(item.label)}
                   </Link>
                 </li>
@@ -125,19 +141,19 @@ function StatusPill() {
   const state = isError ? 'offline' : !data ? 'loading' : data.available > 0 ? 'healthy' : 'degraded'
   const label =
     state === 'offline' ? t('status.offline') : state === 'degraded' ? t('status.degraded') : t('status.healthy')
+  const dot =
+    state === 'healthy'
+      ? 'bg-success text-success'
+      : state === 'degraded'
+        ? 'bg-warning'
+        : state === 'offline'
+          ? 'bg-destructive'
+          : 'bg-muted-foreground/40'
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <div className="hidden items-center gap-2 rounded-full border bg-card px-3 py-1 text-xs font-medium sm:flex">
-          <span
-            className={cn(
-              'size-2 rounded-full',
-              state === 'healthy' && 'animate-pulse-ring bg-success text-success',
-              state === 'degraded' && 'bg-warning',
-              state === 'offline' && 'bg-destructive',
-              state === 'loading' && 'bg-muted-foreground/40',
-            )}
-          />
+        <div className="hidden h-9 items-center gap-2 rounded-full border border-border bg-card px-3 text-xs font-medium sm:flex">
+          <span className={cn('size-2 rounded-full', state === 'healthy' && 'animate-pulse-ring', dot)} />
           <span className="text-muted-foreground">{state === 'loading' ? t('common.loading') : label}</span>
         </div>
       </TooltipTrigger>
@@ -153,9 +169,9 @@ function ThemeMenu() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon" className="size-9" aria-label={t('common.theme')}>
+        <IconControl size="icon" aria-label={t('common.theme')}>
           <Icon className="size-[18px]" />
-        </Button>
+        </IconControl>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-40">
         <DropdownMenuLabel>{t('common.theme')}</DropdownMenuLabel>
@@ -180,9 +196,9 @@ function LangMenu() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon" className="size-9" aria-label={t('common.language')}>
+        <IconControl size="icon" aria-label={t('common.language')}>
           <Languages className="size-[18px]" />
-        </Button>
+        </IconControl>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-40">
         <DropdownMenuLabel>{t('common.language')}</DropdownMenuLabel>
@@ -259,17 +275,17 @@ function SidebarBody({ onNavigate }: { onNavigate?: () => void }) {
   const { data } = useStatus()
   return (
     <div className="flex h-full flex-col gap-6 px-3 py-4">
-      <Link to="/" onClick={onNavigate} className="flex items-center gap-2.5 px-2">
-        <Logo className="size-8" />
+      <Link to="/" onClick={onNavigate} className="group flex items-center gap-3 px-2">
+        <Logo className="size-9 rounded-xl shadow-card transition-transform duration-150 ease-out group-hover:scale-105" />
         <div className="leading-tight">
-          <p className="font-semibold tracking-tight">{t('app.name')}</p>
+          <p className="font-display text-[15px] font-medium tracking-[-0.02em]">{t('app.name')}</p>
           <p className="text-xs text-muted-foreground">{t('app.tagline')}</p>
         </div>
       </Link>
       <div className="flex-1 overflow-y-auto">
         <NavLinks onNavigate={onNavigate} />
       </div>
-      <div className="rounded-xl border bg-card/60 p-3 text-xs text-muted-foreground">
+      <div className="rounded-2xl bg-secondary px-3.5 py-3 text-xs text-muted-foreground">
         <div className="flex items-center justify-between">
           <span>Kiro Gateway</span>
           <span className="font-mono">{data?.version ? 'v' + data.version : '—'}</span>
@@ -296,7 +312,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const current = NAV.flatMap((g) => g.items).find((i) => (i.to === '/' ? active === '/' : active.startsWith(i.to)))
 
   return (
-    <div className="min-h-svh bg-background lg:grid lg:grid-cols-[256px_minmax(0,1fr)]">
+    <div className="min-h-svh bg-background lg:grid lg:grid-cols-[264px_minmax(0,1fr)]">
       <aside className="sticky top-0 hidden h-svh border-r border-sidebar-border bg-sidebar lg:block">
         <SidebarBody />
       </aside>
@@ -308,38 +324,38 @@ export function AppShell({ children }: { children: ReactNode }) {
       </Sheet>
 
       <div className="flex min-w-0 flex-col">
-        <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b bg-background/80 px-4 backdrop-blur-md supports-[backdrop-filter]:bg-background/70 lg:px-8">
-          <Button variant="ghost" size="icon" className="size-9 lg:hidden" onClick={() => setMobileOpen(true)} aria-label="Menu">
+        <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-border bg-background/90 shadow-[0_2px_12px_-6px_rgba(7,21,40,0.12)] backdrop-blur-md supports-[backdrop-filter]:bg-background/80 lg:px-8">
+          <IconControl size="icon" className="lg:hidden" onClick={() => setMobileOpen(true)} aria-label="Menu">
             <Menu className="size-5" />
-          </Button>
+          </IconControl>
           <div className="flex min-w-0 items-center gap-2 text-sm">
             <span className="hidden text-muted-foreground sm:inline">{t('app.name')}</span>
-            <span className="hidden text-muted-foreground/50 sm:inline">/</span>
-            <span className="truncate font-medium">{current ? t(current.label) : ''}</span>
+            <span className="hidden text-border sm:inline">/</span>
+            <span className="truncate font-display font-medium tracking-[-0.01em]">{current ? t(current.label) : ''}</span>
           </div>
           <div className="ml-auto flex items-center gap-1.5">
             <button
               onClick={() => setCmdOpen(true)}
-              className="hidden h-9 items-center gap-2 rounded-lg border bg-card px-3 text-sm text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground md:flex"
+              className="hidden h-9 items-center gap-2 rounded-full border border-border bg-card px-3.5 text-sm text-muted-foreground transition-colors duration-150 hover:border-ring/40 hover:text-foreground md:flex"
             >
               <Search className="size-4" />
-              <span className="pr-6">{t('cmd.hint')}</span>
-              <kbd className="rounded border bg-muted px-1.5 font-mono text-[10px]">⌘K</kbd>
+              <span className="pr-4">{t('cmd.hint')}</span>
+              <kbd className="rounded-full bg-secondary px-1.5 font-mono text-[10px] text-secondary-foreground">⌘K</kbd>
             </button>
             <StatusPill />
             <LangMenu />
             <ThemeMenu />
             <Tooltip>
               <TooltipTrigger asChild>
-                <Button variant="ghost" size="icon" className="size-9" onClick={logout} aria-label={t('common.logout')}>
+                <IconControl size="icon" onClick={logout} aria-label={t('common.logout')}>
                   <LogOut className="size-[18px]" />
-                </Button>
+                </IconControl>
               </TooltipTrigger>
               <TooltipContent>{t('common.logout')}</TooltipContent>
             </Tooltip>
           </div>
         </header>
-        <main key={active} className="mx-auto w-full max-w-[1320px] flex-1 px-4 py-6 animate-rise lg:px-8 lg:py-8">
+        <main key={active} className="mx-auto w-full max-w-[1360px] flex-1 animate-panel-in px-4 py-6 lg:px-8 lg:py-8">
           {children}
         </main>
       </div>

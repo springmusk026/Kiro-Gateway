@@ -211,7 +211,7 @@ export function ApiKeysCard({ onKeyCreated }: { onKeyCreated: (plaintext: string
             <KeyRound className="size-[18px]" />
           </div>
           <div>
-            <h3 className="flex items-center gap-2 font-semibold leading-tight">
+            <h3 className="flex items-center gap-2 font-display font-medium leading-tight tracking-[-0.01em]">
               {t('keys.title')}
               {keys.data && (
                 <Badge variant="secondary" className="tabular">

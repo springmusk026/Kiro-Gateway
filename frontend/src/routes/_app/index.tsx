@@ -69,7 +69,7 @@ function OverviewPage() {
   return (
     <div className="space-y-6">
       <div className="relative -mx-4 -mt-6 overflow-hidden px-4 pb-2 pt-6 surface-glow lg:-mx-8 lg:-mt-8 lg:px-8 lg:pt-8">
-        <h1 className="text-2xl font-semibold tracking-tight">{t(greetingKey())}</h1>
+        <h1 className="font-display text-[28px] leading-[1.15] font-medium tracking-[-0.03em] sm:text-[32px]">{t(greetingKey())}</h1>
         <p className="mt-1 text-sm text-muted-foreground">{t('overview.subtitle')}</p>
       </div>
 

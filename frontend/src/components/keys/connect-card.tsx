@@ -149,7 +149,7 @@ console.log(resp.choices[0].message.content)`,
           <Plug className="size-[18px]" />
         </div>
         <div>
-          <h3 className="font-semibold leading-tight">{t('keys.connect')}</h3>
+          <h3 className="font-display font-medium leading-tight tracking-[-0.01em]">{t('keys.connect')}</h3>
           <p className="mt-1 text-sm text-muted-foreground">{t('keys.connectDesc')}</p>
         </div>
       </div>

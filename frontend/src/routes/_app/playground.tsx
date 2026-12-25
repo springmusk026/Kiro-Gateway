@@ -250,7 +250,7 @@ function PlaygroundPage() {
               <div className="grid size-14 place-items-center rounded-2xl bg-gradient-to-br from-chart-1 to-chart-2 text-white shadow-lg shadow-primary/20">
                 <Sparkles className="size-6" />
               </div>
-              <h2 className="mt-5 text-xl font-semibold tracking-tight">{t('playground.emptyTitle')}</h2>
+              <h2 className="mt-5 font-display text-xl font-medium tracking-[-0.02em]">{t('playground.emptyTitle')}</h2>
               <p className="mt-2 text-sm text-muted-foreground">{models.length ? t('playground.emptyText') : t('playground.noModels')}</p>
               <div className="mt-6 grid w-full gap-2 stagger">
                 {(['playground.suggestion1', 'playground.suggestion2', 'playground.suggestion3'] as const).map((k) => (

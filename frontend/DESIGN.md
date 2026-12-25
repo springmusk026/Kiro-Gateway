@@ -8,13 +8,39 @@ the `X-Requested-With` header the server requires for cookie-authenticated chang
 always use `src/lib/api.ts` (`get`/`post`/`put`/`del`), never `fetch` directly.
 
 ## Look and feel
-- Calm neutral surfaces, one violet accent (`primary`) for primary actions and
-  live signals. Semantic colours: `success`, `warning`, `destructive`, `info` —
-  always paired with an icon or label, never colour alone.
-- Hairline borders (`border`), rounded-xl cards, subtle `shadow-xs` at most.
-- Typography: Inter; numbers use `tabular` class; IDs, keys and code use `font-mono`.
+- Warm paper neutrals (`background`, `card`, `muted`, `border`) and one saturated
+  blue accent (`primary`) for links, focus, selection and the active state.
+  Semantic colours: `success`, `warning`, `destructive`, `info` — always paired
+  with an icon or label, never colour alone. Statuses sit on their tinted
+  `-soft` background (`bg-success-soft text-success`), never on a solid fill.
+- **Buttons.** The default button is solid ink (`bg-ink`, a full pill) and is
+  the *one* primary action on a screen ("Add account", "Sign in", "Save"). It
+  inverts to white in dark mode. `outline` is a hairline on the surface for
+  secondary actions; `ghost` for icon controls and low-emphasis actions;
+  `brand` only where the blue must carry the action. Every button presses:
+  `active:scale-[0.97]` over 120–150ms.
+- **Headings** use the display face (`font-display`, Geist) at weight 500 with
+  tight tracking (`-0.02em`; page titles `-0.03em`). Do not add `font-semibold`
+  to an `h1`–`h3`; it overrides the display weight. Small uppercase *labels*
+  (`text-xs uppercase tracking-wide`) are the exception and stay semibold.
+- **Panels** are `rounded-2xl` with a soft layered `shadow-card` and no border;
+  use `surface-lift` for a card that should gain depth on hover. Controls are
+  `rounded-lg`; icon-only buttons and the navigation are full pills.
+- **Icons** in navigation and stat tiles are drawn at `strokeWidth` 1.9 (2.2
+  when active) so they sit lightly next to text.
+- Typography: Inter for body and UI; Geist for headings and large figures.
+  Numbers use the `tabular` class; IDs, keys and code use `font-mono`.
 - Density: tables `text-sm`, rows ~44px; forms grouped in cards with a short
   description under each title.
+
+## Motion
+- Entrances are short and ease out: `animate-panel-in` (160ms, 4px rise) for
+  pages and panels, `animate-rise` for page sections, `stagger` for lists.
+- Hover changes animate **colour only**, over 150ms. Only `transform`,
+  `opacity` and colour are transitioned — never `all`, never layout.
+- Tooltips and popovers scale in from their trigger
+  (`origin-[--radix-popover-content-transform-origin]`), never from `scale(0)`.
+- Do not animate keyboard-triggered or very frequent actions.
 
 ## "Alive" without noise
 - Page sections enter with `stagger` (children rise in sequence) or `animate-rise`.

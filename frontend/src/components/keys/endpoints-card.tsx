@@ -34,7 +34,7 @@ export function EndpointsCard() {
             <Globe className="size-[18px]" />
           </div>
           <div>
-            <h3 className="font-semibold leading-tight">{t('keys.endpoints')}</h3>
+            <h3 className="font-display font-medium leading-tight tracking-[-0.01em]">{t('keys.endpoints')}</h3>
             <p className="mt-1 text-sm text-muted-foreground">{t('keys.endpointsDesc')}</p>
           </div>
         </div>

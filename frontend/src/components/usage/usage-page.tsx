@@ -205,7 +205,7 @@ function KeyForm({ onSubmit, error }: { onSubmit: (key: string) => void; error: 
         if (value.trim()) onSubmit(value.trim())
       }}
     >
-      <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{t('usage.title')}</h1>
+      <h1 className="font-display text-[28px] leading-[1.15] font-medium tracking-[-0.03em] sm:text-[32px]">{t('usage.title')}</h1>
       <p className="mt-1.5 text-sm text-muted-foreground">{t('usage.subtitle')}</p>
       <div className="mt-8 space-y-2">
         <Label htmlFor="usage-key">{t('usage.keyLabel')}</Label>

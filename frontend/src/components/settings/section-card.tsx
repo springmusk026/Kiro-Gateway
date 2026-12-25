@@ -95,7 +95,7 @@ export function SectionCard({
           <Icon className="size-[18px]" />
         </div>
         <div className="min-w-0">
-          <h3 className="font-semibold leading-tight">{title}</h3>
+          <h3 className="font-display font-medium leading-tight tracking-[-0.01em]">{title}</h3>
           <p className="mt-1 text-sm text-muted-foreground">{description}</p>
         </div>
       </div>
@@ -178,7 +178,7 @@ export function SettingRow({
 export function SectionHeading({ id, title, description }: { id: string; title: string; description: string }) {
   return (
     <div id={id} className="scroll-mt-20 pt-2">
-      <h2 className="text-lg font-semibold tracking-tight">{title}</h2>
+      <h2 className="font-display text-lg font-medium tracking-[-0.02em]">{title}</h2>
       <p className="text-sm text-muted-foreground">{description}</p>
     </div>
   )

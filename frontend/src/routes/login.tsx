@@ -1,5 +1,5 @@
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
-import { ArrowRight, Eye, EyeOff, Gauge, Loader2, Lock, Route as RouteIcon, ShieldCheck, Terminal } from 'lucide-react'
+import { ArrowRight, Eye, EyeOff, Gauge, Loader2, Lock, Moon, Route as RouteIcon, ShieldCheck, Sun, Terminal } from 'lucide-react'
 import { useState } from 'react'
 import { Logo } from '@/components/app/logo'
 import { Button } from '@/components/ui/button'
@@ -49,11 +49,12 @@ function LoginPage() {
 
   return (
     <div className="grid min-h-svh lg:grid-cols-[1.05fr_1fr]">
-      <section className="relative hidden overflow-hidden bg-[oklch(0.17_0.04_280)] p-12 text-white lg:flex lg:flex-col">
+      <section className="relative hidden overflow-hidden bg-[linear-gradient(168deg,var(--blue-deep),var(--blue)_58%,oklch(0.62_0.17_250))] p-12 text-white lg:flex lg:flex-col">
         <div className="pointer-events-none absolute inset-0">
-          <div className="absolute -left-24 -top-24 size-[34rem] rounded-full bg-[oklch(0.55_0.22_285)] opacity-40 blur-3xl" />
-          <div className="absolute -bottom-32 right-[-6rem] size-[30rem] rounded-full bg-[oklch(0.6_0.16_220)] opacity-30 blur-3xl" />
-          <svg className="absolute inset-0 size-full opacity-[0.07]" aria-hidden>
+          {/* Light drifting through the field: one warm, one cool, both soft. */}
+          <div className="absolute -left-24 -top-24 size-[34rem] rounded-full bg-white opacity-[0.14] blur-3xl" />
+          <div className="absolute -bottom-32 right-[-6rem] size-[30rem] rounded-full bg-[oklch(0.78_0.15_200)] opacity-30 blur-3xl" />
+          <svg className="absolute inset-0 size-full opacity-[0.08]" aria-hidden>
             <defs>
               <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
                 <path d="M32 0H0V32" fill="none" stroke="white" strokeWidth="1" />
@@ -63,24 +64,24 @@ function LoginPage() {
           </svg>
         </div>
         <div className="relative flex items-center gap-3">
-          <Logo className="size-9" />
-          <span className="text-lg font-semibold tracking-tight">Kiro Gateway</span>
+          <Logo className="size-9 rounded-xl shadow-card" />
+          <span className="font-display text-lg font-medium tracking-[-0.02em]">Kiro Gateway</span>
         </div>
         <div className="relative mt-auto max-w-md">
-          <h2 className="text-4xl font-semibold leading-tight tracking-tight">{t('login.heroTitle')}</h2>
-          <p className="mt-4 text-[15px] leading-relaxed text-white/70">{t('login.heroText')}</p>
+          <h2 className="font-display text-[40px] leading-[1.08] font-medium tracking-[-0.03em]">{t('login.heroTitle')}</h2>
+          <p className="mt-4 text-[15px] leading-relaxed text-white/75">{t('login.heroText')}</p>
           <ul className="mt-8 space-y-3">
             {features.map((f, i) => (
-              <li key={i} className="flex items-center gap-3 text-sm text-white/85 animate-rise" style={{ animationDelay: `${150 + i * 80}ms` }}>
-                <span className="grid size-8 place-items-center rounded-lg bg-white/10 ring-1 ring-white/15">
-                  <f.icon className="size-4" />
+              <li key={i} className="flex items-center gap-3 text-sm text-white/90 animate-rise" style={{ animationDelay: `${150 + i * 80}ms` }}>
+                <span className="grid size-8 place-items-center rounded-full bg-white/12 ring-1 ring-white/20">
+                  <f.icon className="size-4" strokeWidth={1.9} />
                 </span>
                 {f.text}
               </li>
             ))}
           </ul>
         </div>
-        <div className="relative mt-auto flex items-center gap-2 pt-12 text-xs text-white/50">
+        <div className="relative mt-auto flex items-center gap-2 pt-12 text-xs text-white/60">
           <Gauge className="size-3.5" /> OpenAI · Anthropic · Responses API
         </div>
       </section>
@@ -91,29 +92,31 @@ function LoginPage() {
             <Logo className="size-7" />
             <span className="font-semibold">Kiro Gateway</span>
           </div>
-          <div className="flex items-center gap-1 rounded-lg border bg-card p-0.5 text-xs">
+          <div className="flex items-center gap-1 rounded-full border border-border bg-card p-1 text-xs shadow-card">
             {LANGS.map((l) => (
               <button
                 key={l.id}
                 onClick={() => setLang(l.id)}
-                className={cn('rounded-md px-2.5 py-1 font-medium transition-colors', lang === l.id ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground')}
+                aria-pressed={lang === l.id}
+                className={cn('cursor-pointer rounded-full px-3 py-1.5 font-semibold transition-colors duration-150 active:scale-[0.97]', lang === l.id ? 'bg-ink text-ink-foreground' : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground')}
               >
                 {l.short}
               </button>
             ))}
             <button
               onClick={() => setTheme(resolved === 'dark' ? 'light' : 'dark')}
-              className="rounded-md px-2 py-1 text-muted-foreground hover:text-foreground"
+              className="grid size-8 cursor-pointer place-items-center rounded-full text-muted-foreground transition-colors duration-150 hover:bg-accent hover:text-accent-foreground active:scale-[0.97]"
               aria-label={t('common.theme')}
             >
-              {resolved === 'dark' ? '☀︎' : '☾'}
+              {/* The icon names the mode a click switches to. */}
+              {resolved === 'dark' ? <Sun className="size-4" strokeWidth={1.9} /> : <Moon className="size-4" strokeWidth={1.9} />}
             </button>
           </div>
         </div>
         <div className="grid flex-1 place-items-center px-6 pb-16">
           <form onSubmit={submit} className={cn('w-full max-w-sm animate-rise', shake && 'animate-[shake_0.45s]')}>
-            <h1 className="text-3xl font-semibold tracking-tight">{t('login.title')}</h1>
-            <p className="mt-1.5 text-muted-foreground">{t('login.subtitle')}</p>
+            <h1 className="font-display text-[32px] leading-[1.12] font-medium tracking-[-0.03em]">{t('login.title')}</h1>
+            <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{t('login.subtitle')}</p>
             <div className="mt-8 space-y-2">
               <Label htmlFor="pw">{t('login.password')}</Label>
               <div className="relative">
@@ -132,7 +135,7 @@ function LoginPage() {
                 <button
                   type="button"
                   onClick={() => setShow((s) => !s)}
-                  className="absolute right-2 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded-md text-muted-foreground hover:text-foreground"
+                  className="absolute right-1.5 top-1/2 grid size-8 -translate-y-1/2 cursor-pointer place-items-center rounded-full text-muted-foreground transition-colors duration-150 hover:bg-secondary hover:text-foreground active:scale-[0.94]"
                   aria-label={show ? 'Hide password' : 'Show password'}
                 >
                   {show ? <EyeOff className="size-4" /> : <Eye className="size-4" />}

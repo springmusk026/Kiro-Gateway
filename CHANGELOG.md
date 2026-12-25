@@ -26,6 +26,12 @@
   a cached request is, cache hits, and one row per model).
 
 ### Console
+- **A new visual system across the whole console.** Warm paper neutrals with a blue accent; solid ink
+  primary buttons (inverted to white in dark mode) so each screen has one clear action, with hairline
+  outline buttons for secondary actions; Geist for headings and large figures at medium weight; panels
+  without borders, sitting on a soft layered shadow; round icon controls; statuses on tinted pills.
+  Pages enter with a short ease-out rise and controls press on click. The login page's side panel is a
+  deep blue field. See `frontend/DESIGN.md`.
 - **Cost**: every request is priced at the model vendor's API list price (models.dev). Analytics shows list
   price, Kiro cost (credits × the credit price in Settings → Budgets & alerts, default $0.02) and the savings,
   with a cost trend and a list-price column in the breakdown and its CSV. The Models catalog shows list

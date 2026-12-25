@@ -48,7 +48,7 @@ function Section({ title, description, children, action }: { title: string; desc
     <section className="rounded-xl border bg-card p-4">
       <div className="mb-3 flex items-start justify-between gap-3">
         <div>
-          <h3 className="text-sm font-semibold">{title}</h3>
+          <h3 className="font-display text-sm font-medium">{title}</h3>
           {description && <p className="mt-0.5 text-xs text-muted-foreground">{description}</p>}
         </div>
         {action}
