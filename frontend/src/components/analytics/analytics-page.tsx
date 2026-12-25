@@ -17,6 +17,7 @@ import type { AnalyticsFilters } from '@/lib/types'
 import { cn } from '@/lib/utils'
 import { BreakdownCard } from './breakdown'
 import { AnalyticsCharts, useSeriesRows } from './charts'
+import { CacheStrip } from './cache'
 import { CostStrip } from './cost'
 import { ErrorsCard } from './errors-card'
 import { AnalyticsFilterBar } from './filters'
@@ -183,6 +184,7 @@ export function AnalyticsPage() {
       <div className={cn('space-y-4 transition-opacity duration-300', report.isPlaceholderData && 'opacity-60')} aria-busy={report.isFetching}>
         <KpiGrid s={data.summary} p={data.previous} hours={hours} range={range} />
         <CostStrip report={data} />
+        <CacheStrip report={data} />
         <SecondaryStats s={data.summary} p={data.previous} />
         <AnalyticsCharts rows={rows} bucketSec={data.bucketSec} priced={pricesLoaded(data.pricing)} />
         <BreakdownCard report={data} onFilter={(d, k) => onFilter(d, k)} />

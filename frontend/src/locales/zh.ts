@@ -1366,4 +1366,21 @@ export const zh: Partial<Record<MessageKey, string>> = {
   'pricing.creditPriceHint': '一个 Kiro credit 的实际费用。Kiro 套餐内的 credit 为每个 $0.02；超额部分另行计费。',
   'pricing.creditPriceInvalid': '请输入 0 到 100 之间的价格',
   'pricing.usageTotal': '这 14 天的 API 标价：{v}',
+  // Prompt cache (what Kiro's cache actually saved, per model)
+  'pricing.cache.title': '提示词缓存',
+  'pricing.cache.subtitle': 'Kiro 提示词缓存实际节省的额度，根据每个请求返回的 credit 计算',
+  'pricing.cache.savings': '节省的 credit',
+  'pricing.cache.savingsHint': '无缓存时需 {full}',
+  'pricing.cache.share': '缓存后便宜',
+  'pricing.cache.shareHint': '冷请求成本 {cold}',
+  'pricing.cache.hits': '缓存命中',
+  'pricing.cache.hitsHint': '{n} 个请求中的 {pct}',
+  'pricing.cache.row.cold': '冷 {v}',
+  'pricing.cache.row.cached': '缓存 {v}',
+  'pricing.cache.row.requests': '{n} 个请求',
+  'pricing.cache.empty': '请求还不够。某个模型在此时间范围内有 20 个成功请求后才会显示在这里。',
+  'pricing.cache.note':
+    'Kiro 在其服务器上缓存提示词前缀。提示词由缓存提供的请求只按一小部分价格计费，因此一个模型中最便宜的请求就是命中缓存的请求。每个模型只与自身比较。这是一个下限：请求的 credit 还包含其输出，而输出从不被缓存。',
+  'pricing.cache.noteTokens':
+    '本页其他位置显示的缓存 token 数，是对客户端缓存标记命中情况的预测。这里的数字是 Kiro 实际收取的费用。',
 }

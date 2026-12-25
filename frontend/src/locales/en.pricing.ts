@@ -41,4 +41,23 @@ export const pricingEn = {
 
   // Key-holder usage page
   'pricing.usageTotal': 'API list price of these 14 days: {v}',
+
+  // Prompt cache (what Kiro's cache actually saved, per model)
+  'pricing.cache.title': 'Prompt cache',
+  'pricing.cache.subtitle': 'What Kiro’s prompt cache saved, measured from the credits each request reports',
+  'pricing.cache.savings': 'Credits saved',
+  'pricing.cache.savingsHint': 'of {full} without a cache',
+  'pricing.cache.share': 'Cheaper when cached',
+  'pricing.cache.shareHint': 'a cold request costs {cold}',
+  'pricing.cache.hits': 'Cache hits',
+  'pricing.cache.hitsHint': '{pct} of {n} requests',
+  'pricing.cache.row.cold': 'cold {v}',
+  'pricing.cache.row.cached': 'cached {v}',
+  'pricing.cache.row.requests': '{n} requests',
+  'pricing.cache.empty':
+    'Not enough requests yet. A model appears here once it has 20 successful requests in this range.',
+  'pricing.cache.note':
+    'Kiro caches prompt prefixes on its servers. A request whose prompt is served from cache is billed at a fraction of the price, so the cheapest requests of a model are the cached ones. Each model is compared with itself. This is a lower bound: a request’s credits also cover its output, which is never cached.',
+  'pricing.cache.noteTokens':
+    'The cache tokens shown elsewhere on this page are a prediction of what a client’s cache markers would hit. These figures are what Kiro actually charged.',
 } as const

@@ -1366,4 +1366,22 @@ export const vi: Partial<Record<MessageKey, string>> = {
   'pricing.creditPriceHint': 'Chi phí thực của một credit Kiro. Các gói Kiro bao gồm credit với giá $0.02 mỗi credit; phần vượt mức được tính riêng.',
   'pricing.creditPriceInvalid': 'Nhập giá từ 0 đến 100',
   'pricing.usageTotal': 'Giá niêm yết API của 14 ngày này: {v}',
+  // Prompt cache (what Kiro's cache actually saved, per model)
+  'pricing.cache.title': 'Bộ nhớ đệm prompt',
+  'pricing.cache.subtitle': 'Những gì bộ nhớ đệm prompt của Kiro thực sự tiết kiệm, đo từ credit mỗi phản hồi báo cáo',
+  'pricing.cache.savings': 'Credit tiết kiệm',
+  'pricing.cache.savingsHint': 'trên {full} nếu không có bộ nhớ đệm',
+  'pricing.cache.share': 'Rẻ hơn khi được cache',
+  'pricing.cache.shareHint': 'một yêu cầu lạnh tốn {cold}',
+  'pricing.cache.hits': 'Lượt trúng cache',
+  'pricing.cache.hitsHint': '{pct} của {n} yêu cầu',
+  'pricing.cache.row.cold': 'lạnh {v}',
+  'pricing.cache.row.cached': 'đã cache {v}',
+  'pricing.cache.row.requests': '{n} yêu cầu',
+  'pricing.cache.empty':
+    'Chưa đủ yêu cầu. Một mô hình xuất hiện ở đây khi có 20 yêu cầu thành công trong khoảng thời gian này.',
+  'pricing.cache.note':
+    'Kiro lưu cache tiền tố prompt trên máy chủ của họ. Một yêu cầu có prompt được lấy từ cache chỉ bị tính một phần nhỏ của giá, nên những yêu cầu rẻ nhất của một mô hình là những yêu cầu trúng cache. Mỗi mô hình chỉ được so sánh với chính nó. Đây là mức thấp nhất: credit của một yêu cầu còn bao gồm phần đầu ra, vốn không bao giờ được cache.',
+  'pricing.cache.noteTokens':
+    'Số token cache hiển thị ở những nơi khác trên trang này là dự đoán về việc các dấu cache của khách hàng sẽ trúng thế nào. Các số liệu này là những gì Kiro thực sự đã tính.',
 }

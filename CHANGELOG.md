@@ -19,9 +19,11 @@
 - **Cache efficiency on Analytics** (`cacheEfficiency` in `GET /admin/api/analytics`): what Kiro's prompt cache
   actually saved, per model, measured from the credits each request reports. For each model with at least 20
   successful requests in the window: the credits of its cheapest tenth (prompt served from cache), median and
-  dearest tenth, the share of a typical request's credits the cache removed, the credits saved, and an estimate
-  of how many requests the cache served. Unlike the `cacheReadTokens` figures, which predict what a client's
-  cache markers would hit, these are outcomes; a model whose requests all cost the same reports no saving.
+  dearest tenth, the share of a cold request's credits the cache removes, the credits saved, and how many
+  requests paid the cached price. Unlike the `cacheReadTokens` figures, which predict what a client's cache
+  markers would hit, these are outcomes; a model whose requests all cost the same reports no saving. The
+  Analytics page shows them as a **Prompt cache** card under the cost strip (credits saved, how much cheaper
+  a cached request is, cache hits, and one row per model).
 
 ### Console
 - **Cost**: every request is priced at the model vendor's API list price (models.dev). Analytics shows list

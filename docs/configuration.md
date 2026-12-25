@@ -239,11 +239,11 @@ are batch-inserted by a background writer; if the database is slow or down, reco
 - **Cache efficiency** (`cacheEfficiency` in the analytics report) is what Kiro's server-side prompt cache
   actually saved, per model, measured from the credits each request reports: a prompt served from cache is
   billed at a fraction of its price, so a model's cheapest requests are its cached ones. Each row gives the
-  credits of the cheapest tenth (cached), the median and the dearest tenth (cold), the share of a typical
-  request's credits the cache removed (`savingsShare`), the credits saved and an estimate of the requests the
-  cache served. Models with fewer than 20 successful requests in the window are left out. The
-  `cacheReadTokens` / `cacheWriteTokens` figures are different: they are the gateway's prediction of what a
-  client's `cache_control` markers would hit, not an outcome.
+  credits of the cheapest tenth (cached), the median and the dearest tenth (cold), the share of a cold
+  request's credits the cache removes (`savingsShare`), the credits saved and the requests that paid the
+  cached price. Models with fewer than 20 successful requests in the window are left out. The Analytics page
+  shows this as the **Prompt cache** card. The `cacheReadTokens` / `cacheWriteTokens` figures are different:
+  they are the gateway's prediction of what a client's `cache_control` markers would hit, not an outcome.
 - The **Request logs** page filters by status, endpoint, model, account, key and free text, and shows each
   request's timing, routing, usage and bodies. Without a database the page shows the in-memory log.
 - **Conversations**: each request records the conversation id it was sent to Kiro under (`sess_…`, stable

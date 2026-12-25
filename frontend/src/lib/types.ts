@@ -579,6 +579,34 @@ export interface AnalyticsSlow {
   attempts: number
 }
 
+/**
+ * What Kiro's server-side prompt cache actually saved on one model's traffic,
+ * measured from the credits each request reports. Unlike cacheReadTokens /
+ * cacheWriteTokens (the gateway's prediction of what a client's cache markers
+ * would hit), these are outcomes.
+ */
+export interface AnalyticsCacheRow {
+  model: string
+  /** successful, credited requests */
+  requests: number
+  /** credits the model spent in the window */
+  credits: number
+  /** the cheapest tenth of requests: the cached price */
+  creditsAtP10: number
+  /** the median request, as the database interpolates it */
+  creditsAtP50: number
+  /** the dearest tenth of requests: the cold price */
+  creditsAtP90: number
+  /** 0..1: the share of a cold request's credits the cache removes */
+  savingsShare: number
+  /** the most the cache saved in the window, in credits */
+  cachedCredits: number
+  /** requests that paid the cached price */
+  cachedRequests: number
+  /** what the window would have cost if every request had been cold */
+  fullPriceCredits: number
+}
+
 export interface AnalyticsReport {
   from: string
   to: string
@@ -591,6 +619,8 @@ export interface AnalyticsReport {
   errors: AnalyticsError[] | null
   heatmap: AnalyticsHeatCell[] | null
   slowest: AnalyticsSlow[] | null
+  /** per model; a model appears once it has enough successful requests to judge */
+  cacheEfficiency?: AnalyticsCacheRow[] | null
   /** USD per Kiro credit (Settings → Budgets & alerts) */
   creditPriceUsd?: number
   pricing?: PricingStatus
