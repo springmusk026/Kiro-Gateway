@@ -15,7 +15,7 @@ emphasis: position and size first, then tone, then colour. Shadows come last.
 **Surfaces**, from strongest to quietest:
 1. **Blue field** (`HalftoneField`): the only saturated surface, with a dotted
    skyline that dissolves into the page. Overview (drawn from real requests),
-   sign-in and the key usage page. Nowhere else, and never two on a page.
+   sign-in and the public pages (`PublicPage`). Nowhere else, and never two on a page.
 2. **Floating strip**: `border bg-card shadow-card`, overlapping the edge of the
    field. The only in-page element with a shadow.
 3. **Card**: white with a hairline (`Card`), for content you work in: tables,

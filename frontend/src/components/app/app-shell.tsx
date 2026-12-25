@@ -10,6 +10,8 @@ import {
   Menu,
   Monitor,
   Moon,
+  PanelLeftClose,
+  PanelLeftOpen,
   ScrollText,
   Search,
   Settings,
@@ -17,7 +19,7 @@ import {
   Users,
   type LucideIcon,
 } from 'lucide-react'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { MigrationPrompt } from '@/components/app/migration'
 import { Button } from '@/components/ui/button'
 import {
@@ -92,21 +94,55 @@ function IconControl({ className, ...props }: React.ComponentProps<typeof Button
   )
 }
 
-function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
+const SIDEBAR_KEY = 'kiro_sidebar'
+
+/** Whether the desktop sidebar is reduced to its icons; remembered in this browser. */
+function useCollapsed() {
+  const [collapsed, set] = useState(() => {
+    try {
+      return localStorage.getItem(SIDEBAR_KEY) === 'collapsed'
+    } catch {
+      return false
+    }
+  })
+  const toggle = useCallback(() => set((v) => !v), [])
+  useEffect(() => {
+    try {
+      localStorage.setItem(SIDEBAR_KEY, collapsed ? 'collapsed' : 'open')
+    } catch {
+      // Private windows may refuse storage; the choice then lasts for this visit.
+    }
+  }, [collapsed])
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'b') {
+        e.preventDefault()
+        if (!e.repeat) toggle()
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [toggle])
+  return [collapsed, toggle] as const
+}
+
+function NavLinks({ onNavigate, collapsed }: { onNavigate?: () => void; collapsed?: boolean }) {
   const { t } = useI18n()
   const active = useActivePath()
   return (
     <nav className="flex flex-col gap-5">
       {NAV.map((group) => (
         <div key={group.section}>
-          <p className="px-3 pb-1.5 text-xs text-muted-foreground">
-            {t(group.section)}
-          </p>
+          {/* Without its title a group is told apart by a hairline. */}
+          {collapsed ? (
+            group !== NAV[0] && <div aria-hidden className="mx-3 mb-5 border-t border-sidebar-border" />
+          ) : (
+            <p className="px-3 pb-1.5 text-xs text-muted-foreground">{t(group.section)}</p>
+          )}
           <ul className="flex flex-col gap-0.5">
             {group.items.map((item) => {
               const isActive = item.to === '/' ? active === '/' : active.startsWith(item.to)
-              return (
-                <li key={item.to}>
+              const link = (
                   <Link
                     to={item.to}
                     onClick={onNavigate}
@@ -117,14 +153,26 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
                       'group flex h-10 items-center gap-3 rounded-full px-3 text-sm font-medium text-sidebar-foreground transition-colors duration-150',
                       'hover:bg-sidebar-accent hover:text-sidebar-primary',
                       isActive && 'bg-sidebar-ink text-sidebar-ink-foreground hover:bg-sidebar-ink hover:text-sidebar-ink-foreground',
+                      collapsed && 'mx-auto w-10 justify-center px-0',
                     )}
                   >
                     <item.icon
                       className={cn('size-[18px] transition-transform duration-150 ease-out', !isActive && 'motion-safe:group-hover:scale-105')}
                       strokeWidth={isActive ? 2.2 : 1.9}
                     />
-                    {t(item.label)}
+                    <span className={cn(collapsed && 'sr-only')}>{t(item.label)}</span>
                   </Link>
+              )
+              return (
+                <li key={item.to}>
+                  {collapsed ? (
+                    <Tooltip>
+                      <TooltipTrigger asChild>{link}</TooltipTrigger>
+                      <TooltipContent side="right">{t(item.label)}</TooltipContent>
+                    </Tooltip>
+                  ) : (
+                    link
+                  )}
                 </li>
               )
             })}
@@ -316,27 +364,27 @@ function CommandMenu({ open, setOpen }: { open: boolean; setOpen: (v: boolean) =
   )
 }
 
-function SidebarBody({ onNavigate }: { onNavigate?: () => void }) {
+function SidebarBody({ onNavigate, collapsed }: { onNavigate?: () => void; collapsed?: boolean }) {
   const { t } = useI18n()
   const { data } = useStatus()
   return (
     <div className="flex h-full flex-col gap-6 px-3 py-4">
-      <Link to="/" onClick={onNavigate} className="group flex items-center gap-3 px-2">
+      <Link to="/" onClick={onNavigate} className={cn('group flex items-center gap-3 px-2', collapsed && 'justify-center px-0')}>
         <Logo className="size-9 rounded-xl transition-transform duration-150 ease-out group-hover:scale-105" />
-        <div className="leading-tight">
+        <div className={cn('leading-tight', collapsed && 'sr-only')}>
           <p className="font-display text-[15px] font-medium tracking-[-0.02em]">{t('app.name')}</p>
           <p className="text-xs text-muted-foreground">{t('app.tagline')}</p>
         </div>
       </Link>
       <div className="flex-1 overflow-y-auto">
-        <NavLinks onNavigate={onNavigate} />
+        <NavLinks onNavigate={onNavigate} collapsed={collapsed} />
       </div>
-      <div className="flex items-center justify-between border-t border-sidebar-border px-3 pt-4 text-xs text-muted-foreground">
+      <div className={cn('flex items-center justify-between border-t border-sidebar-border px-3 pt-4 text-xs text-muted-foreground', collapsed && 'justify-center px-0')}>
         <a
           href="https://github.com/springmusk026/Kiro-Gateway"
           target="_blank"
           rel="noreferrer"
-          className="underline-offset-4 hover:text-foreground hover:underline"
+          className={cn('underline-offset-4 hover:text-foreground hover:underline', collapsed && 'hidden')}
         >
           GitHub
         </a>
@@ -351,13 +399,15 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { logout } = useAuth()
   const [cmdOpen, setCmdOpen] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
+  const [collapsed, toggleSidebar] = useCollapsed()
+  const toggleLabel = collapsed ? t('nav.expand') : t('nav.collapse')
   const active = useActivePath()
   const current = NAV.flatMap((g) => g.items).find((i) => (i.to === '/' ? active === '/' : active.startsWith(i.to)))
 
   return (
-    <div className="min-h-svh bg-background lg:grid lg:grid-cols-[264px_minmax(0,1fr)]">
-      <aside className="sticky top-0 hidden h-svh border-r border-sidebar-border bg-sidebar lg:block">
-        <SidebarBody />
+    <div className={cn('min-h-svh bg-background lg:grid', collapsed ? 'lg:grid-cols-[72px_minmax(0,1fr)]' : 'lg:grid-cols-[264px_minmax(0,1fr)]')}>
+      <aside id="sidebar" className="sticky top-0 hidden h-svh border-r border-sidebar-border bg-sidebar lg:block">
+        <SidebarBody collapsed={collapsed} />
       </aside>
       <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
         <SheetContent side="left" className="w-72 bg-sidebar p-0">
@@ -371,6 +421,22 @@ export function AppShell({ children }: { children: ReactNode }) {
           <IconControl size="icon" className="lg:hidden" onClick={() => setMobileOpen(true)} aria-label="Menu">
             <Menu className="size-5" />
           </IconControl>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="-ml-2 hidden text-muted-foreground lg:inline-flex"
+                onClick={toggleSidebar}
+                aria-label={toggleLabel}
+                aria-expanded={!collapsed}
+                aria-controls="sidebar"
+              >
+                {collapsed ? <PanelLeftOpen className="size-[18px]" /> : <PanelLeftClose className="size-[18px]" />}
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>{toggleLabel} (⌘B)</TooltipContent>
+          </Tooltip>
           <div className="flex min-w-0 items-center gap-2 text-sm">
             <span className="truncate font-display text-[15px] font-medium tracking-[-0.01em]">{current ? t(current.label) : ''}</span>
           </div>

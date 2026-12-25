@@ -1,4 +1,4 @@
-import { createFileRoute, redirect, useNavigate } from '@tanstack/react-router'
+import { Link, createFileRoute, redirect, useNavigate } from '@tanstack/react-router'
 import { ArrowRight, Check, Eye, EyeOff, Loader2, Lock, Moon, Sun } from 'lucide-react'
 import { useState } from 'react'
 import { HalftoneField } from '@/components/app/halftone-field'
@@ -57,10 +57,10 @@ function LoginPage() {
   return (
     <div className="grid min-h-svh lg:grid-cols-[1.05fr_1fr]">
       <HalftoneField edge={0} rise={430} className="hidden p-12 lg:flex lg:flex-col">
-        <div className="flex items-center gap-3">
+        <Link to="/welcome" className="flex w-fit items-center gap-3 rounded-xl focus-visible:outline-white">
           <Logo className="size-9 rounded-xl" />
           <span className="font-display text-lg font-medium tracking-[-0.02em]">Kiro Gateway</span>
-        </div>
+        </Link>
         <div className="mt-[14vh] max-w-lg">
           <p className="font-display text-[52px] leading-[1.04] font-medium tracking-[-0.04em] text-balance">{t('login.heroTitle')}</p>
           <p className="mt-5 max-w-md text-base leading-relaxed text-white/85">{t('login.heroText')}</p>
@@ -77,10 +77,10 @@ function LoginPage() {
 
       <section className="flex flex-col">
         <div className="flex items-center justify-between p-5">
-          <div className="flex items-center gap-2 lg:invisible">
+          <Link to="/welcome" className="flex items-center gap-2 rounded-lg lg:invisible">
             <Logo className="size-7" />
             <span className="font-semibold">Kiro Gateway</span>
-          </div>
+          </Link>
           <div className="flex items-center gap-1 rounded-full bg-tile-strong p-1 text-xs">
             {LANGS.map((l) => (
               <button

@@ -50,3 +50,22 @@ test('dark mode toggle applies and persists the theme', async ({ page }) => {
   await expect(html).not.toHaveClass(/\bdark\b/)
   expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).not.toBe(bg)
 })
+
+test('the sidebar collapses to icons, keeps its links and is remembered', async ({ page }) => {
+  const bar = page.getByRole('complementary')
+  const width = async () => Math.round((await bar.boundingBox())!.width)
+  expect(await width()).toBe(264)
+
+  await page.getByRole('button', { name: 'Collapse sidebar' }).click()
+  expect(await width()).toBe(72)
+  await page.reload()
+  await settled(page, 'Overview')
+  expect(await width()).toBe(72)
+
+  await bar.getByRole('link', { name: 'Settings', exact: true }).click()
+  await settled(page, 'Settings')
+
+  await page.keyboard.press('Control+b')
+  expect(await width()).toBe(264)
+  await expect(page.getByRole('button', { name: 'Collapse sidebar' })).toHaveAttribute('aria-expanded', 'true')
+})

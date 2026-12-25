@@ -39,3 +39,35 @@ func TestConsoleSPAFallbackAndAssets(t *testing.T) {
 		t.Fatal("shell must not be cached")
 	}
 }
+
+func TestRootSendsBrowsersToThePublicHome(t *testing.T) {
+	dir := t.TempDir()
+	wd, _ := os.Getwd()
+	defer os.Chdir(wd)
+	os.Chdir(dir)
+
+	h := &Handler{}
+	get := func(p, accept string) *httptest.ResponseRecorder {
+		w := httptest.NewRecorder()
+		r := httptest.NewRequest("GET", p, nil)
+		if accept != "" {
+			r.Header.Set("Accept", accept)
+		}
+		h.ServeHTTP(w, r)
+		return w
+	}
+	const browser = "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"
+	if w := get("/", browser); w.Code != 200 || !strings.Contains(w.Body.String(), `"status":"ok"`) {
+		t.Fatalf("without a built console / must stay the health answer, got %d", w.Code)
+	}
+	os.MkdirAll("web", 0o755)
+	os.WriteFile(filepath.Join("web", "_shell.html"), []byte("<html>shell</html>"), 0o644)
+	if w := get("/", browser); w.Code != 302 || w.Header().Get("Location") != "/admin/welcome" {
+		t.Fatalf("browser: got %d %q", w.Code, w.Header().Get("Location"))
+	}
+	for _, c := range [][2]string{{"/", ""}, {"/", "*/*"}, {"/", "application/json"}, {"/health", browser}} {
+		if w := get(c[0], c[1]); w.Code != 200 || !strings.Contains(w.Body.String(), `"status":"ok"`) {
+			t.Fatalf("%s with Accept %q: got %d %q", c[0], c[1], w.Code, w.Body.String())
+		}
+	}
+}

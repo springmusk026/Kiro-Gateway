@@ -1,5 +1,5 @@
 import { Eye, List, Loader2, Search } from 'lucide-react'
-import { useMemo, useRef, useState } from 'react'
+import { useMemo, useRef, useState, type ReactNode } from 'react'
 import { CopyButton } from '@/components/app/copy-button'
 import { EmptyState } from '@/components/app/empty-state'
 import { SectionTitle } from '@/components/app/figure'
@@ -28,12 +28,9 @@ export function Endpoints() {
   const { t } = useI18n()
   const [modelsOpen, setModelsOpen] = useState(false)
   const opener = useRef<HTMLButtonElement>(null)
-  const base = origin()
   return (
-    <section className="space-y-5">
-      <SectionTitle
-        title={t('keys.endpoints')}
-        description={t('keys.endpointsDesc')}
+    <>
+      <EndpointList
         actions={
           <Button ref={opener} variant="outline" size="sm" onClick={() => setModelsOpen(true)}>
             <List />
@@ -41,6 +38,18 @@ export function Endpoints() {
           </Button>
         }
       />
+      <ModelsDialog open={modelsOpen} onOpenChange={setModelsOpen} onClosed={() => opener.current?.focus()} />
+    </>
+  )
+}
+
+/** The list itself; asks the gateway for nothing, so public pages can use it. */
+export function EndpointList({ actions }: { actions?: ReactNode }) {
+  const { t } = useI18n()
+  const base = origin()
+  return (
+    <section className="space-y-5">
+      <SectionTitle title={t('keys.endpoints')} description={t('keys.endpointsDesc')} actions={actions} />
       <div>
         <ul className="divide-y border-y">
           <li className={ROW}>
@@ -67,7 +76,6 @@ export function Endpoints() {
         </ul>
         <p className="mt-3 text-xs text-muted-foreground">{t('keys.authHeaders')}</p>
       </div>
-      <ModelsDialog open={modelsOpen} onOpenChange={setModelsOpen} onClosed={() => opener.current?.focus()} />
     </section>
   )
 }

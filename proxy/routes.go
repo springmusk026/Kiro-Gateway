@@ -136,6 +136,13 @@ func (h *Handler) route(w http.ResponseWriter, r *http.Request, path string) {
 	case path == "/metrics":
 		h.handleMetrics(w, r)
 
+	// A person opening the bare address gets the public home page; probes and
+	// API clients keep the health answer.
+	case path == "/" && wantsHTML(r) && webFileExists("_shell.html"):
+		w.Header().Set("Vary", "Accept")
+		w.Header().Set("Cache-Control", "no-cache")
+		http.Redirect(w, r, "/admin/welcome", http.StatusFound)
+
 	// 健康检查
 	case path == "/health" || path == "/":
 		h.handleHealth(w, r)
@@ -168,6 +175,11 @@ func isAPIPath(path string) bool {
 	return strings.HasPrefix(path, "/v1/") || strings.HasPrefix(path, "/anthropic/") ||
 		strings.HasPrefix(path, "/chat/") || strings.HasPrefix(path, "/responses/") ||
 		strings.HasPrefix(path, "/messages/") || strings.HasPrefix(path, "/models/")
+}
+
+// wantsHTML reports whether the caller is a browser opening a page.
+func wantsHTML(r *http.Request) bool {
+	return r.Method == http.MethodGet && strings.Contains(r.Header.Get("Accept"), "text/html")
 }
 
 // handleHealth 健康检查（不暴露统计数据）
