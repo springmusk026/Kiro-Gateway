@@ -1,8 +1,7 @@
-import { Link } from '@tanstack/react-router'
 import { CheckCircle2, Radio, XCircle } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { EmptyState } from '@/components/app/empty-state'
-import { Badge } from '@/components/ui/badge'
+import { ENDPOINT_LABEL } from '@/components/logs/log-meta'
 import { compact, timeAgo } from '@/lib/format'
 import { useI18n } from '@/lib/i18n'
 import type { RequestLog } from '@/lib/types'
@@ -20,7 +19,8 @@ export function ActivityFeed({ logs }: { logs: RequestLog[] }) {
     const keys = rows.map(key)
     const prev = seen.current
     seen.current = new Set(keys)
-    if (!prev) return
+    // The first rows to load are not news.
+    if (!prev?.size) return
     const added = keys.filter((k) => !prev.has(k))
     if (!added.length) return
     setFresh(new Set(added))
@@ -37,7 +37,7 @@ export function ActivityFeed({ logs }: { logs: RequestLog[] }) {
         return (
           <li
             key={k}
-            className={cn('flex items-center gap-3 py-2.5 transition-colors duration-1000', fresh.has(k) && 'animate-rise bg-accent/60')}
+            className={cn('flex items-center gap-3 py-2.5 transition-colors duration-1000 first:pt-0 last:pb-0', fresh.has(k) && 'animate-rise bg-accent/60')}
           >
             {ok ? <CheckCircle2 className="size-4 shrink-0 text-success" /> : <XCircle className="size-4 shrink-0 text-destructive" />}
             <div className="min-w-0 flex-1">
@@ -46,18 +46,11 @@ export function ActivityFeed({ logs }: { logs: RequestLog[] }) {
                 {ok ? `${compact(l.tokens)} tokens · ${(l.duration / 1000).toFixed(1)}s` : l.error || l.errorType}
               </p>
             </div>
-            <Badge variant="secondary" className="hidden font-normal sm:inline-flex">
-              {l.endpoint}
-            </Badge>
-            <span className="w-16 shrink-0 text-right text-xs text-muted-foreground">{timeAgo(l.time, lang)}</span>
+            <span className="hidden w-24 shrink-0 text-xs text-muted-foreground sm:block">{ENDPOINT_LABEL[l.endpoint] ? t(ENDPOINT_LABEL[l.endpoint]) : l.endpoint}</span>
+            <span className="w-20 shrink-0 text-right text-xs whitespace-nowrap text-muted-foreground tabular">{timeAgo(l.time, lang)}</span>
           </li>
         )
       })}
-      <li className="pt-3">
-        <Link to="/logs" className="text-sm font-medium text-primary hover:underline">
-          {t('overview.viewAll')} →
-        </Link>
-      </li>
     </ul>
   )
 }

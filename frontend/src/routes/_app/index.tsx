@@ -1,12 +1,14 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
-import { Activity, ArrowRight, CheckCircle2, Coins, ShieldAlert, Users } from 'lucide-react'
+import { FlaskConical, Plug, ShieldAlert } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { CodeBlock } from '@/components/app/code-block'
 import { CostAlertsBanner } from '@/components/app/cost-alerts'
-import { StatCard } from '@/components/app/stat-card'
+import { Figure, Spec, SpecGrid, Tile, type Tone } from '@/components/app/figure'
+import { fieldButton, HalftoneField } from '@/components/app/halftone-field'
 import { ActivityFeed } from '@/components/overview/activity-feed'
 import { TopModels } from '@/components/overview/top-models'
 import { TrafficChart } from '@/components/overview/traffic-chart'
+import { TextLink } from '@/components/app/text-link'
 import { UsageBreakdown } from '@/components/overview/usage-breakdown'
 import { OVERVIEW_RANGES, UsageChart, type OverviewRange } from '@/components/overview/usage-chart'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
@@ -14,10 +16,10 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
-import { compact, duration } from '@/lib/format'
+import { compact } from '@/lib/format'
 import { useI18n } from '@/lib/i18n'
 import { useLogs, useModels, useStatus } from '@/lib/queries'
-import { useStorageInfo } from '@/lib/queries.history'
+import { useStorageInfo, useUsageSeries } from '@/lib/queries.history'
 
 export const Route = createFileRoute('/_app/')({ component: OverviewPage })
 
@@ -35,6 +37,39 @@ function readRange(): OverviewRange {
     /* storage unavailable */
   }
   return '24h'
+}
+
+/** The last 24 hours from the database, or lifetime totals without one. */
+function useHeadline(db: boolean, avgLatency: number) {
+  const { data: status } = useStatus()
+  const { hours, bucket } = OVERVIEW_RANGES['24h']
+  const series = useUsageSeries(hours, bucket, { enabled: db })
+  const points = series.data?.points
+  return useMemo(() => {
+    if (!status) return null
+    if (!db) {
+      return {
+        requests: status.totalRequests,
+        errors: status.failedRequests,
+        tokens: status.totalTokens,
+        credits: status.totalCredits,
+        latency: avgLatency,
+        shape: undefined,
+      }
+    }
+    if (!points) return null
+    const sum = { requests: 0, errors: 0, tokens: 0, credits: 0, latency: 0, ok: 0 }
+    for (const p of points) {
+      const ok = p.requests - p.errors
+      sum.requests += p.requests
+      sum.errors += p.errors
+      sum.tokens += p.inputTokens + p.outputTokens
+      sum.credits += p.credits
+      sum.latency += p.avgLatencyMs * ok
+      sum.ok += ok
+    }
+    return { ...sum, latency: sum.ok ? sum.latency / sum.ok : 0, shape: points.map((p) => p.requests) }
+  }, [status, db, points, avgLatency])
 }
 
 function OverviewPage() {
@@ -58,28 +93,87 @@ function OverviewPage() {
     const ok = logs.filter((l) => l.status === 'success' && l.duration > 0)
     return ok.length ? ok.reduce((s, l) => s + l.duration, 0) / ok.length : 0
   }, [logs])
+  const now = useHeadline(db, avgLatency)
 
   const origin = typeof window !== 'undefined' ? window.location.origin : ''
   const sample = catalog?.models.find((m) => m.enabled && m.id.includes('sonnet'))?.id ?? 'claude-sonnet-4.5'
   const snippet = `export ANTHROPIC_BASE_URL=${origin}\nexport ANTHROPIC_AUTH_TOKEN=<your-api-key>\nexport ANTHROPIC_MODEL=${sample}\nclaude`
 
-  const total = status?.totalRequests ?? 0
-  const success = status?.successRequests ?? 0
+  const rate = now?.requests ? (100 * (now.requests - now.errors)) / now.requests : null
+  const rateTone: Tone = rate === null ? 'default' : rate < 90 ? 'danger' : rate < 95 ? 'warning' : 'default'
 
   return (
     <div className="space-y-6">
-      <div className="relative -mx-4 -mt-6 overflow-hidden px-4 pb-2 pt-6 surface-glow lg:-mx-8 lg:-mt-8 lg:px-8 lg:pt-8">
-        <h1 className="font-display text-[28px] leading-[1.15] font-medium tracking-[-0.03em] sm:text-[32px]">{t(greetingKey())}</h1>
-        <p className="mt-1 text-sm text-muted-foreground">{t('overview.subtitle')}</p>
+      <div>
+        <HalftoneField data={now?.shape} edge={168} rise={300} className="rounded-t-3xl px-6 pt-10 sm:px-10 sm:pt-12">
+          <h1 className="max-w-2xl font-display text-[34px] leading-[1.08] font-medium tracking-[-0.035em] text-balance sm:text-[44px]">{t(greetingKey())}</h1>
+          <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-white/85">
+            {!status
+              ? t('overview.subtitle')
+              : status.accounts === 0
+                ? t('overview.heroEmpty')
+                : status.available === 0
+                  ? t('overview.heroDown')
+                  : t('overview.heroUp', { n: status.available, total: status.accounts })}
+          </p>
+          <div className="mt-6 flex flex-wrap gap-2.5">
+            <Button asChild className={fieldButton.solid}>
+              {status?.accounts === 0 ? (
+                <Link to="/accounts">{t('overview.addAccount')}</Link>
+              ) : (
+                <Link to="/playground">
+                  <FlaskConical />
+                  {t('overview.openPlayground')}
+                </Link>
+              )}
+            </Button>
+            <Button asChild variant="outline" className={fieldButton.glass}>
+              <Link to="/keys">
+                <Plug />
+                {t('overview.connect')}
+              </Link>
+            </Button>
+          </div>
+        </HalftoneField>
+
+        {/* The numbers of the day float on the edge of the field. */}
+        <div className="relative z-10 mx-3 -mt-20 rounded-2xl border border-border bg-card px-5 py-5 shadow-card sm:mx-8 sm:px-6">
+          {!now || !status ? (
+            <Skeleton className="h-[62px] w-full" />
+          ) : (
+            <div className="flex flex-col gap-x-8 gap-y-5 lg:flex-row lg:items-center">
+              <Figure
+                className="shrink-0"
+                size="lg"
+                label={db ? t('overview.requestsDay') : t('overview.requestsAll')}
+                value={now.requests.toLocaleString()}
+              />
+              <SpecGrid className="flex-1 grid-cols-2 border-border sm:grid-cols-5 lg:border-l lg:pl-8">
+                <Spec label={t('overview.successRate')} tone={rateTone}>
+                  {rate === null ? '—' : rate.toFixed(1) + '%'}
+                </Spec>
+                <Spec label={t('overview.accountsReady')} tone={status.accounts > 0 && status.available === 0 ? 'danger' : 'default'}>
+                  {t('overview.nOf', { n: status.available, total: status.accounts })}
+                </Spec>
+                <Spec label={t('overview.u.avgLatency')}>{now.latency ? (now.latency / 1000).toFixed(1) + 's' : '—'}</Spec>
+                <Spec label={t('overview.tokens')}>{compact(now.tokens)}</Spec>
+                <Spec label={t('overview.u.credits')}>{compact(Math.round(now.credits))}</Spec>
+              </SpecGrid>
+              <TextLink to="/analytics" className="shrink-0">
+                {t('overview.openAnalytics')}
+              </TextLink>
+            </div>
+          )}
+        </div>
       </div>
 
       {status?.apiOpen && (
-        <Alert className="border-warning/40 bg-warning/10 animate-rise">
+        <Alert className="animate-rise border-transparent bg-warning-soft text-foreground">
           <ShieldAlert className="size-4 !text-warning" />
           <AlertTitle>{t('overview.openTitle')}</AlertTitle>
           <AlertDescription className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <span>{t('overview.openText')}</span>
-            <Button asChild size="sm" variant="outline" className="shrink-0">
+            <Button asChild size="sm" variant="outline" className="shrink-0 bg-card">
               <Link to="/settings">{t('overview.openAction')}</Link>
             </Button>
           </AlertDescription>
@@ -88,141 +182,52 @@ function OverviewPage() {
 
       <CostAlertsBanner />
 
-      {!status ? (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          {Array.from({ length: 4 }).map((_, i) => (
-            <Skeleton key={i} className="h-[118px] rounded-xl" />
-          ))}
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4 stagger">
-          <StatCard
-            label={t('overview.accounts')}
-            value={status.available}
-            icon={Users}
-            tone={status.available > 0 ? 'default' : 'danger'}
-            hint={t('overview.ofTotal', { n: status.accounts })}
-          />
-          <StatCard
-            label={t('overview.requests')}
-            value={total}
-            icon={Activity}
-            hint={
-              <span>
-                {t('overview.uptime', { d: duration(status.uptime) })}
-                {avgLatency > 0 && <> · {t('overview.latency', { ms: (avgLatency / 1000).toFixed(1) + 's' })}</>}
-              </span>
-            }
-          />
-          <StatCard
-            label={t('overview.successRate')}
-            value={total ? (100 * success) / total : 100}
-            format={(n) => (total ? n.toFixed(1) + '%' : '—')}
-            icon={CheckCircle2}
-            tone={total && success / total < 0.9 ? 'danger' : 'success'}
-            hint={t('overview.failed', { n: status.failedRequests })}
-          >
-            {total > 0 && (
-              <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-destructive/20">
-                <div className="h-full rounded-full bg-success transition-[width] duration-700" style={{ width: `${(100 * success) / total}%` }} />
-              </div>
-            )}
-          </StatCard>
-          <StatCard
-            label={t('overview.tokens')}
-            value={status.totalTokens}
-            format={(n) => compact(Math.round(n))}
-            icon={Coins}
-            hint={t('overview.credits', { n: status.totalCredits.toFixed(1) })}
-          />
-        </div>
-      )}
-
-      {db ? (
-        <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
-          <Card className="min-w-0">
-            <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3">
-              <div className="space-y-1.5">
-                <CardTitle>{t('overview.traffic')}</CardTitle>
-                <CardDescription>{t(`overview.u.trafficHint.${range}` as const)}</CardDescription>
-              </div>
-              <ToggleGroup
-                type="single"
-                variant="outline"
-                size="sm"
-                value={range}
-                onValueChange={(v) => v && changeRange(v as OverviewRange)}
-                aria-label={t('overview.u.range')}
-              >
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
+        <Card className="min-w-0">
+          <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3">
+            <div className="space-y-1">
+              <CardTitle>{t('overview.traffic')}</CardTitle>
+              <CardDescription>{db ? t(`overview.u.trafficHint.${range}` as const) : t('overview.trafficHint')}</CardDescription>
+            </div>
+            {db && (
+              <ToggleGroup type="single" value={range} onValueChange={(v) => v && changeRange(v as OverviewRange)} aria-label={t('overview.u.range')}>
                 {(Object.keys(OVERVIEW_RANGES) as OverviewRange[]).map((r) => (
-                  <ToggleGroupItem key={r} value={r} className="px-3 text-xs">
+                  <ToggleGroupItem key={r} value={r}>
                     {t(`logs.range.${r}` as const)}
                   </ToggleGroupItem>
                 ))}
               </ToggleGroup>
-            </CardHeader>
-            <CardContent>
-              <UsageChart range={range} />
-            </CardContent>
-          </Card>
-          <Card className="min-w-0">
-            <CardHeader>
-              <CardTitle>{t('overview.u.breakdown')}</CardTitle>
-              <CardDescription>{t(`overview.u.breakdownHint.${range}` as const)}</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <UsageBreakdown hours={OVERVIEW_RANGES[range].hours} />
-            </CardContent>
-          </Card>
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
-          <Card className="min-w-0">
-            <CardHeader>
-              <CardTitle>{t('overview.traffic')}</CardTitle>
-              <CardDescription>{t('overview.trafficHint')}</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <TrafficChart logs={logs} />
-            </CardContent>
-          </Card>
-          <Card className="min-w-0">
-            <CardHeader>
-              <CardTitle>{t('overview.topModels')}</CardTitle>
-              <CardDescription>{t('overview.topModelsHint')}</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <TopModels logs={logs} />
-            </CardContent>
-          </Card>
-        </div>
-      )}
-
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
+            )}
+          </CardHeader>
+          <CardContent>{db ? <UsageChart range={range} /> : <TrafficChart logs={logs} />}</CardContent>
+        </Card>
         <Card className="min-w-0">
-          <CardHeader className="flex flex-row items-center gap-2">
-            <span className="size-2 shrink-0 rounded-full bg-success text-success animate-pulse-ring" />
+          <CardHeader>
+            <CardTitle>{db ? t('overview.u.breakdown') : t('overview.topModels')}</CardTitle>
+            <CardDescription>{db ? t(`overview.u.breakdownHint.${range}` as const) : t('overview.topModelsHint')}</CardDescription>
+          </CardHeader>
+          <CardContent>{db ? <UsageBreakdown hours={OVERVIEW_RANGES[range].hours} /> : <TopModels logs={logs} />}</CardContent>
+        </Card>
+      </div>
+
+      <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
+        <Card className="min-w-0">
+          <CardHeader className="flex flex-row items-center justify-between gap-2">
             <CardTitle>{t('overview.recent')}</CardTitle>
+            <TextLink to="/logs">{t('overview.viewAll')}</TextLink>
           </CardHeader>
           <CardContent>
             <ActivityFeed logs={logs} />
           </CardContent>
         </Card>
-        <Card className="min-w-0">
-          <CardHeader>
-            <CardTitle>{t('overview.quickStart')}</CardTitle>
-            <CardDescription>{t('overview.quickStartHint')}</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <CodeBlock code={snippet} />
-            <Button asChild variant="outline" className="group w-full">
-              <Link to="/playground">
-                {t('overview.openPlayground')}
-                <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
-              </Link>
-            </Button>
-          </CardContent>
-        </Card>
+        <Tile className="min-w-0 space-y-4">
+          <div>
+            <h2 className="text-base leading-tight">{t('overview.quickStart')}</h2>
+            <p className="mt-1.5 text-sm text-muted-foreground">{t('overview.quickStartHint')}</p>
+          </div>
+          <CodeBlock code={snippet} />
+          <TextLink to="/keys">{t('overview.otherClients')}</TextLink>
+        </Tile>
       </div>
     </div>
   )

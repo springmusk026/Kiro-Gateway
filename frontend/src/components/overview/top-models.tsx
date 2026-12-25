@@ -22,7 +22,7 @@ export function TopModels({ logs }: { logs: RequestLog[] }) {
             <span className="tabular text-muted-foreground">{n}</span>
           </div>
           <div className="h-2 overflow-hidden rounded-full bg-muted">
-            <div className="h-full rounded-full bg-gradient-to-r from-chart-1 to-chart-2 transition-[width] duration-700" style={{ width: `${(100 * n) / max}%` }} />
+            <div className="h-full rounded-full bg-primary transition-[width] duration-700" style={{ width: `${(100 * n) / max}%` }} />
           </div>
         </li>
       ))}

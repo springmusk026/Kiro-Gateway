@@ -36,7 +36,7 @@ export function CostAlertsBanner({ className }: { className?: string }) {
     <Alert
       className={cn(
         'animate-rise',
-        critical ? 'border-destructive/40 bg-destructive/[0.06]' : 'border-warning/40 bg-warning/10',
+        critical ? 'border-transparent bg-destructive-soft' : 'border-transparent bg-warning-soft',
         className,
       )}
     >

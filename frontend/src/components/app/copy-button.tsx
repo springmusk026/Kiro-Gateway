@@ -17,6 +17,7 @@ export function CopyButton({ value, className, label }: { value: string; classNa
           type="button"
           variant="ghost"
           size={label ? 'sm' : 'icon'}
+          aria-label={label ? undefined : t('common.copy')}
           className={cn(!label && 'size-8', className)}
           onClick={async (e) => {
             e.stopPropagation()

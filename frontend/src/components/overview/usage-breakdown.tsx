@@ -51,7 +51,7 @@ export function UsageBreakdown({ hours }: { hours: number }) {
       <Tabs value={dim} onValueChange={(v) => setDim(v as UsageDimension)}>
         <TabsList className="w-full">
           {DIMS.map((d) => (
-            <TabsTrigger key={d.id} value={d.id} className="flex-1 text-xs">
+            <TabsTrigger key={d.id} value={d.id} className="flex-1 px-2 text-xs">
               {t(d.label)}
             </TabsTrigger>
           ))}
@@ -81,14 +81,14 @@ export function UsageBreakdown({ hours }: { hours: number }) {
                   </span>
                   <span className="shrink-0 tabular text-muted-foreground">{g.requests.toLocaleString()}</span>
                 </div>
-                <div className="flex h-2 overflow-hidden rounded-full bg-muted">
+                <div className="flex h-1.5 overflow-hidden rounded-full bg-tile-strong">
                   <div
-                    className="h-full bg-gradient-to-r from-chart-1 to-chart-2 transition-[width] duration-700"
+                    className="h-full bg-primary transition-[width] duration-700"
                     style={{ width: `${(100 * (g.requests - g.errors)) / (max || 1)}%` }}
                   />
                   <div className="h-full bg-destructive/80 transition-[width] duration-700" style={{ width: `${(100 * g.errors) / (max || 1)}%` }} />
                 </div>
-                <div className="mt-1 flex items-center justify-between gap-3 text-[11px] text-muted-foreground tabular">
+                <div className="mt-1 flex items-center justify-between gap-3 text-xs text-muted-foreground tabular">
                   <span className={cn(errRate >= 20 ? 'text-destructive' : errRate >= 5 && 'text-warning')}>
                     {t('overview.u.errRate', { n: errRate.toFixed(errRate && errRate < 10 ? 1 : 0) })}
                   </span>

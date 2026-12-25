@@ -32,7 +32,7 @@ function ChartTooltip({ active, payload }: Partial<TooltipContentProps<number, s
   if (!active || !r) return null
   const total = r.ok + r.err
   return (
-    <div className="min-w-[180px] rounded-lg border bg-popover px-3 py-2 text-xs shadow-md">
+    <div className="min-w-[180px] rounded-xl border bg-popover px-3 py-2.5 text-xs shadow-overlay">
       <p className="mb-1.5 font-medium text-muted-foreground">{r.label}</p>
       <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-0.5 tabular">
         <dt className="flex items-center gap-1.5">
@@ -106,8 +106,8 @@ export function UsageChart({ range }: { range: OverviewRange }) {
   return (
     <div className="h-64 w-full">
       <ResponsiveContainer width="100%" height="100%">
-        <BarChart data={data} margin={{ top: 8, right: 8, left: -24, bottom: 0 }} barCategoryGap="18%">
-          <CartesianGrid vertical={false} stroke="var(--border)" strokeDasharray="3 4" />
+        <BarChart data={data} margin={{ top: 8, right: 8, left: -20, bottom: 0 }} barCategoryGap="22%">
+          <CartesianGrid vertical={false} stroke="var(--border)"  />
           <XAxis
             dataKey="label"
             tickLine={false}

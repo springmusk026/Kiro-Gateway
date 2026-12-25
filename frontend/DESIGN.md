@@ -8,30 +8,54 @@ the `X-Requested-With` header the server requires for cookie-authenticated chang
 always use `src/lib/api.ts` (`get`/`post`/`put`/`del`), never `fetch` directly.
 
 ## Look and feel
-- Warm paper neutrals (`background`, `card`, `muted`, `border`) and one saturated
-  blue accent (`primary`) for links, focus, selection and the active state.
-  Semantic colours: `success`, `warning`, `destructive`, `info` — always paired
-  with an icon or label, never colour alone. Statuses sit on their tinted
-  `-soft` background (`bg-success-soft text-success`), never on a solid fill.
-- **Buttons.** The default button is solid ink (`bg-ink`, a full pill) and is
-  the *one* primary action on a screen ("Add account", "Sign in", "Save"). It
-  inverts to white in dark mode. `outline` is a hairline on the surface for
-  secondary actions; `ghost` for icon controls and low-emphasis actions;
-  `brand` only where the blue must carry the action. Every button presses:
-  `active:scale-[0.97]` over 120–150ms.
-- **Headings** use the display face (`font-display`, Geist) at weight 500 with
-  tight tracking (`-0.02em`; page titles `-0.03em`). Do not add `font-semibold`
-  to an `h1`–`h3`; it overrides the display weight. Small uppercase *labels*
-  (`text-xs uppercase tracking-wide`) are the exception and stay semibold.
-- **Panels** are `rounded-2xl` with a soft layered `shadow-card` and no border;
-  use `surface-lift` for a card that should gain depth on hover. Controls are
-  `rounded-lg`; icon-only buttons and the navigation are full pills.
-- **Icons** in navigation and stat tiles are drawn at `strokeWidth` 1.9 (2.2
-  when active) so they sit lightly next to text.
-- Typography: Inter for body and UI; Geist for headings and large figures.
-  Numbers use the `tabular` class; IDs, keys and code use `font-mono`.
-- Density: tables `text-sm`, rows ~44px; forms grouped in cards with a short
-  description under each title.
+
+The console is flat and calm, with one strong moment per page at most. Order of
+emphasis: position and size first, then tone, then colour. Shadows come last.
+
+**Surfaces**, from strongest to quietest:
+1. **Blue field** (`HalftoneField`): the only saturated surface, with a dotted
+   skyline that dissolves into the page. Overview (drawn from real requests),
+   sign-in and the key usage page. Nowhere else, and never two on a page.
+2. **Floating strip**: `border bg-card shadow-card`, overlapping the edge of the
+   field. The only in-page element with a shadow.
+3. **Card**: white with a hairline (`Card`), for content you work in: tables,
+   charts, forms.
+4. **Tile** (`Tile`, `bg-tile`): grouped by tone, no border and no shadow, for
+   supporting content next to cards.
+5. **Nothing**: a `SectionTitle` with content directly on the page.
+
+Do not put a card inside a card, give every group the same card, or place more
+than one row of number cards on a page.
+
+**Numbers.** `Figure` for the one or two numbers that matter (large value, quiet
+label, small unit), `SpecGrid`/`Spec` for the rest (label above value, no boxes),
+`RuleList` for label-value rows. Do not colour a number because it is good: a
+value is ink, and turns `warning` or `danger` only when someone should act.
+
+**Colour.** Blue (`primary`) means a link, focus, selection or progress. Ink is
+the main action and the current page. Status text uses `success`, `warning` and
+`destructive` (dark enough to read on white and on their `-soft` tint); bars and
+dots use the brighter `-fill` step. No gradients except the field. Icons are
+`text-muted-foreground` or ink; do not put each one in a tinted square.
+
+**Status** in rows is `StatusText`: a dot and a word. Use a `Badge` only for a
+tag that must stand out from text around it. Not every attribute is a badge.
+
+**Controls.** One default (ink pill) button per screen. `ToggleGroup` and
+`TabsList` are pill tracks with a raised thumb. Filters in a toolbar are
+`SelectTrigger size="pill"`; form fields are 40px with `rounded-lg`. Links that
+lead onward are `TextLink` ("Open analytics" with an arrow).
+
+**Limits** use `Meter`: blue, amber from 80%, red from 95%.
+
+**Type.** Inter for text, Geist (`font-display`, 500, tight tracking) for
+headings and figures, `font-mono` only for things people copy or type (model
+ids, keys, paths, code). Sentence case everywhere; no uppercase labels. Numbers
+use `tabular`. Supporting text is 12px or larger.
+
+**Tables.** Rows are one or two lines, never three. The first column carries the
+name; put rare facts in the detail sheet. Numbers align right. On phones a table
+becomes a list of rows, not a sideways scroll.
 
 ## Motion
 - Entrances are short and ease out: `animate-panel-in` (160ms, 4px rise) for
@@ -43,9 +67,9 @@ always use `src/lib/api.ts` (`get`/`post`/`put`/`del`), never `fetch` directly.
 - Do not animate keyboard-triggered or very frequent actions.
 
 ## "Alive" without noise
-- Page sections enter with `stagger` (children rise in sequence) or `animate-rise`.
-- Live numbers use `useAnimatedNumber` / `StatCard`.
-- Live state uses a pulsing dot (`animate-pulse-ring` + text colour).
+- The page enters once (`animate-panel-in` on the shell). Do not stagger or animate
+  individual sections on top of it.
+- Live state uses a pulsing dot (`StatusText live`).
 - Loading uses `Skeleton` shaped like the content, never spinners alone.
 - Every mutation gives feedback: optimistic update where safe, `toast.success`
   on completion, `toast.error(err.message)` on failure; buttons show a
@@ -63,7 +87,8 @@ always use `src/lib/api.ts` (`get`/`post`/`put`/`del`), never `fetch` directly.
 - Text: every user-visible string goes through `useI18n().t(key)`. English
   strings for an area live in `src/locales/en.<area>.ts` with keys prefixed by
   the area (`accounts.…`). Chinese and Vietnamese fall back to English.
-- Shared building blocks: `PageHeader`, `StatCard`, `EmptyState`, `CopyButton`,
+- Shared building blocks: `PageHeader`, `SectionTitle`, `Figure`, `SpecGrid`,
+  `Tile`, `RuleList`, `Meter`, `StatusText`, `TextLink`, `EmptyState`, `CopyButton`,
   `CodeBlock`/`InlineCode`, `useConfirm`, formatting helpers in `lib/format.ts`.
 
 ## Accessibility

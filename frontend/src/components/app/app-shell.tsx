@@ -86,7 +86,7 @@ function IconControl({ className, ...props }: React.ComponentProps<typeof Button
   return (
     <Button
       variant="outline"
-      className={cn('rounded-full text-foreground shadow-none hover:border-ring/40 hover:bg-accent hover:text-accent-foreground', className)}
+      className={cn('rounded-full text-foreground shadow-none hover:border-stone-400 hover:bg-transparent hover:text-foreground', className)}
       {...props}
     />
   )
@@ -99,7 +99,7 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
     <nav className="flex flex-col gap-5">
       {NAV.map((group) => (
         <div key={group.section}>
-          <p className="px-3 pb-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+          <p className="px-3 pb-1.5 text-xs text-muted-foreground">
             {t(group.section)}
           </p>
           <ul className="flex flex-col gap-0.5">
@@ -120,7 +120,7 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
                     )}
                   >
                     <item.icon
-                      className={cn('size-[18px] transition-transform duration-150 ease-out', !isActive && 'group-hover:scale-110')}
+                      className={cn('size-[18px] transition-transform duration-150 ease-out', !isActive && 'motion-safe:group-hover:scale-105')}
                       strokeWidth={isActive ? 2.2 : 1.9}
                     />
                     {t(item.label)}
@@ -143,19 +143,22 @@ function StatusPill() {
     state === 'offline' ? t('status.offline') : state === 'degraded' ? t('status.degraded') : t('status.healthy')
   const dot =
     state === 'healthy'
-      ? 'bg-success text-success'
+      ? 'bg-success-fill text-success-fill'
       : state === 'degraded'
-        ? 'bg-warning'
+        ? 'bg-warning-fill'
         : state === 'offline'
           ? 'bg-destructive'
           : 'bg-muted-foreground/40'
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <div className="hidden h-9 items-center gap-2 rounded-full border border-border bg-card px-3 text-xs font-medium sm:flex">
+        <Link
+          to="/accounts"
+          className="hidden h-9 items-center gap-2 rounded-full border border-border bg-card px-3.5 text-[13px] font-medium transition-colors duration-150 hover:border-stone-400 sm:flex"
+        >
           <span className={cn('size-2 rounded-full', state === 'healthy' && 'animate-pulse-ring', dot)} />
-          <span className="text-muted-foreground">{state === 'loading' ? t('common.loading') : label}</span>
-        </div>
+          <span>{state === 'loading' ? t('common.loading') : label}</span>
+        </Link>
       </TooltipTrigger>
       {data && <TooltipContent>{t('status.accounts', { available: data.available, total: data.accounts })}</TooltipContent>}
     </Tooltip>
@@ -276,7 +279,7 @@ function SidebarBody({ onNavigate }: { onNavigate?: () => void }) {
   return (
     <div className="flex h-full flex-col gap-6 px-3 py-4">
       <Link to="/" onClick={onNavigate} className="group flex items-center gap-3 px-2">
-        <Logo className="size-9 rounded-xl shadow-card transition-transform duration-150 ease-out group-hover:scale-105" />
+        <Logo className="size-9 rounded-xl transition-transform duration-150 ease-out group-hover:scale-105" />
         <div className="leading-tight">
           <p className="font-display text-[15px] font-medium tracking-[-0.02em]">{t('app.name')}</p>
           <p className="text-xs text-muted-foreground">{t('app.tagline')}</p>
@@ -285,19 +288,16 @@ function SidebarBody({ onNavigate }: { onNavigate?: () => void }) {
       <div className="flex-1 overflow-y-auto">
         <NavLinks onNavigate={onNavigate} />
       </div>
-      <div className="rounded-2xl bg-secondary px-3.5 py-3 text-xs text-muted-foreground">
-        <div className="flex items-center justify-between">
-          <span>Kiro Gateway</span>
-          <span className="font-mono">{data?.version ? 'v' + data.version : '—'}</span>
-        </div>
+      <div className="flex items-center justify-between border-t border-sidebar-border px-3 pt-4 text-xs text-muted-foreground">
         <a
           href="https://github.com/springmusk026/Kiro-Gateway"
           target="_blank"
           rel="noreferrer"
-          className="mt-1 inline-block underline-offset-4 hover:text-foreground hover:underline"
+          className="underline-offset-4 hover:text-foreground hover:underline"
         >
           GitHub
         </a>
+        <span className="tabular">{data?.version ? 'v' + data.version : '—'}</span>
       </div>
     </div>
   )
@@ -324,19 +324,17 @@ export function AppShell({ children }: { children: ReactNode }) {
       </Sheet>
 
       <div className="flex min-w-0 flex-col">
-        <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-border bg-background/90 shadow-[0_2px_12px_-6px_rgba(7,21,40,0.12)] backdrop-blur-md supports-[backdrop-filter]:bg-background/80 lg:px-8">
+        <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-border bg-background/90 px-4 backdrop-blur-md supports-[backdrop-filter]:bg-background/85 lg:px-8">
           <IconControl size="icon" className="lg:hidden" onClick={() => setMobileOpen(true)} aria-label="Menu">
             <Menu className="size-5" />
           </IconControl>
           <div className="flex min-w-0 items-center gap-2 text-sm">
-            <span className="hidden text-muted-foreground sm:inline">{t('app.name')}</span>
-            <span className="hidden text-border sm:inline">/</span>
-            <span className="truncate font-display font-medium tracking-[-0.01em]">{current ? t(current.label) : ''}</span>
+            <span className="truncate font-display text-[15px] font-medium tracking-[-0.01em]">{current ? t(current.label) : ''}</span>
           </div>
           <div className="ml-auto flex items-center gap-1.5">
             <button
               onClick={() => setCmdOpen(true)}
-              className="hidden h-9 items-center gap-2 rounded-full border border-border bg-card px-3.5 text-sm text-muted-foreground transition-colors duration-150 hover:border-ring/40 hover:text-foreground md:flex"
+              className="hidden h-9 items-center gap-2 rounded-full border border-border bg-card px-3.5 text-sm text-muted-foreground transition-colors duration-150 hover:border-stone-400 hover:text-foreground md:flex"
             >
               <Search className="size-4" />
               <span className="pr-4">{t('cmd.hint')}</span>

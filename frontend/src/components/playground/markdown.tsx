@@ -10,10 +10,10 @@ export function Markdown({ text }: { text: string }) {
         const fence = part.match(/^```([\w+-]*)\n([\s\S]*?)(?:```)?$/)
         if (fence) {
           return (
-            <div key={i} className="group relative overflow-hidden rounded-lg border bg-zinc-950 text-zinc-100">
-              <div className="flex items-center justify-between border-b border-white/10 px-3 py-1 text-[11px] text-zinc-400">
+            <div key={i} className="group relative overflow-hidden rounded-xl bg-stone-950 dark:border dark:border-border text-stone-100">
+              <div className="flex items-center justify-between border-b border-white/10 px-3 py-1 text-[11px] text-stone-400">
                 <span>{fence[1] || 'code'}</span>
-                <CopyButton value={fence[2]} className="size-6 text-zinc-400 hover:bg-white/10 hover:text-white" />
+                <CopyButton value={fence[2]} className="size-6 text-stone-400 hover:bg-white/10 hover:text-white" />
               </div>
               <pre className="overflow-x-auto p-3 font-mono text-[12.5px]">{fence[2]}</pre>
             </div>
