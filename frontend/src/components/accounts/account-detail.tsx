@@ -13,11 +13,11 @@ import {
   Trash2,
   Wand2,
 } from 'lucide-react'
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react'
 import { toast } from 'sonner'
 import { CopyButton } from '@/components/app/copy-button'
+import { Figure, Meter, RuleList, RuleRow, Spec, SpecGrid } from '@/components/app/figure'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -27,6 +27,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Slider } from '@/components/ui/slider'
 import { Switch } from '@/components/ui/switch'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { compact, dateTime, maskEmail, timeAgo } from '@/lib/format'
 import { useI18n } from '@/lib/i18n'
 import {
@@ -39,17 +40,44 @@ import {
 } from '@/lib/queries.accounts'
 import type { Account, AccountPatch } from '@/lib/types'
 import { cn } from '@/lib/utils'
-import { AuthBadge, HealthDot, PlanBadge, StatusBadges, UsageBar } from './account-bits'
+import { AccountStatus, FixButton, useAccountState } from './account-bits'
 import { useAccountActions, type DetailTab } from './actions'
-import { errMsg, isApiKeyAccount, isBanned, MACHINE_ID_RE, PROXY_RE, usePrivacyMode } from './lib'
+import {
+  authLabel,
+  calendarDay,
+  creditCount,
+  errMsg,
+  ERROR_SHARE,
+  isApiKeyAccount,
+  isBanned,
+  isTrialActive,
+  MACHINE_ID_RE,
+  planLabel,
+  PROXY_RE,
+  usePrivacyMode,
+  type PoolAccount,
+} from './lib'
+import { useReturnFocus } from '@/hooks/use-return-focus'
 
-function Section({ title, description, children, action }: { title: string; description?: string; children: ReactNode; action?: ReactNode }) {
+function Section({
+  title,
+  description,
+  children,
+  action,
+  ref,
+}: {
+  title: string
+  description?: string
+  children: ReactNode
+  action?: ReactNode
+  ref?: Ref<HTMLElement>
+}) {
   return (
-    <section className="rounded-xl border bg-card p-4">
-      <div className="mb-3 flex items-start justify-between gap-3">
-        <div>
-          <h3 className="font-display text-sm font-medium">{title}</h3>
-          {description && <p className="mt-0.5 text-xs text-muted-foreground">{description}</p>}
+    <section ref={ref} className="scroll-mt-6 space-y-4">
+      <div className="flex items-start justify-between gap-4">
+        <div className="min-w-0">
+          <h3 className="text-base leading-tight">{title}</h3>
+          {description && <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">{description}</p>}
         </div>
         {action}
       </div>
@@ -58,51 +86,54 @@ function Section({ title, description, children, action }: { title: string; desc
   )
 }
 
-function Field({ label, children, mono, copy }: { label: string; children: ReactNode; mono?: boolean; copy?: string }) {
+function Row({ label, children, mono, copy }: { label: string; children: ReactNode; mono?: boolean; copy?: string }) {
   return (
-    <div className="flex min-h-8 items-center justify-between gap-4 py-1 text-sm">
-      <dt className="shrink-0 text-muted-foreground">{label}</dt>
-      <dd className={cn('flex min-w-0 items-center gap-1 text-right', mono && 'font-mono text-xs')}>
-        <span className="truncate">{children}</span>
-        {copy && <CopyButton value={copy} className="size-6" />}
-      </dd>
-    </div>
+    <RuleRow label={label} className="items-center gap-4 py-2.5">
+      <span className={cn('flex min-w-0 items-center justify-end gap-1', mono && 'font-mono text-xs font-normal')}>
+        <span className="truncate" title={mono && typeof children === 'string' ? children : undefined}>
+          {children}
+        </span>
+        {copy && <CopyButton value={copy} className="-mr-1.5 size-8" />}
+      </span>
+    </RuleRow>
   )
 }
 
 export function AccountDetailSheet({
   account,
   tab,
+  section,
   onTabChange,
   onClose,
 }: {
-  account: Account | undefined
+  account: PoolAccount | undefined
   tab: DetailTab
+  /** The part of the tab to bring into view. */
+  section?: 'overages'
   onTabChange: (t: DetailTab) => void
   onClose: () => void
 }) {
   const { t } = useI18n()
   const act = useAccountActions()
+  const returnFocus = useReturnFocus(!!account)
   return (
     <Sheet open={!!account} onOpenChange={(o) => !o && onClose()}>
-      <SheetContent className="w-full gap-0 p-0 sm:max-w-xl">
+      <SheetContent className="w-full gap-0 p-0 sm:max-w-[36rem]" onCloseAutoFocus={returnFocus}>
         {account && (
           <>
-            <SheetHeader className="border-b p-5 pr-12">
-              <div className="flex items-center gap-2.5">
-                <HealthDot account={account} className="size-2.5" />
-                <SheetTitle className="truncate text-lg">{act.name(account)}</SheetTitle>
-              </div>
+            <SheetHeader className="gap-0 px-5 pt-6 pb-5 sm:px-7">
+              <SheetTitle className="truncate pr-10 text-[22px] leading-tight tracking-[-0.025em]">{act.name(account)}</SheetTitle>
               <SheetDescription className="sr-only">{t('accounts.detail.description')}</SheetDescription>
-              <div className="flex flex-wrap items-center gap-1">
-                <StatusBadges account={account} />
-                <PlanBadge account={account} />
-                <AuthBadge account={account} />
+              <div className="mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                <AccountStatus account={account} />
+                <span className="text-[13px] text-muted-foreground">
+                  {[(account.subscriptionType || account.subscriptionTitle) && planLabel(account, t), authLabel(account, t)].filter(Boolean).join(' · ')}
+                </span>
               </div>
               <HeaderActions account={account} onClose={onClose} />
             </SheetHeader>
             <Tabs value={tab} onValueChange={(v) => onTabChange(v as DetailTab)} className="min-h-0 flex-1 gap-0">
-              <div className="border-b px-5 py-2">
+              <div className="border-b px-5 pb-4 sm:px-7">
                 <TabsList>
                   <TabsTrigger value="overview">{t('accounts.detail.tabOverview')}</TabsTrigger>
                   <TabsTrigger value="settings">{t('accounts.detail.tabSettings')}</TabsTrigger>
@@ -110,15 +141,15 @@ export function AccountDetailSheet({
                 </TabsList>
               </div>
               <ScrollArea className="min-h-0 flex-1">
-                <div className="space-y-4 p-5">
-                  <TabsContent value="overview" className="mt-0 space-y-4 animate-rise">
+                <div className="px-5 py-6 sm:px-7">
+                  <TabsContent value="overview" className="mt-0 space-y-9">
                     <OverviewTab account={account} />
                   </TabsContent>
-                  <TabsContent value="settings" className="mt-0 space-y-4 animate-rise">
+                  <TabsContent value="settings" className="mt-0 space-y-9">
                     <SettingsForm key={account.id} account={account} />
-                    <OverageSection account={account} />
+                    <OverageSection account={account} reveal={section === 'overages'} />
                   </TabsContent>
-                  <TabsContent value="models" className="mt-0 space-y-4 animate-rise">
+                  <TabsContent value="models" className="mt-0 space-y-9">
                     <ModelsTab account={account} />
                   </TabsContent>
                 </div>
@@ -135,157 +166,169 @@ function HeaderActions({ account: a, onClose }: { account: Account; onClose: () 
   const { t } = useI18n()
   const act = useAccountActions()
   const busy = act.busy.has(a.id)
+  const iconAction = (label: string, icon: ReactNode, onClick: () => void, className?: string) => (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Button size="icon-sm" variant="ghost" className={className} onClick={onClick} disabled={busy} aria-label={label}>
+          {icon}
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent>{label}</TooltipContent>
+    </Tooltip>
+  )
   return (
-    <div className="mt-2 flex flex-wrap gap-1.5">
+    <div className="mt-5 flex flex-wrap items-center gap-2 max-sm:[&>button>svg:not(.animate-spin)]:hidden">
       <Button size="sm" variant="outline" onClick={() => act.refresh(a)} disabled={busy}>
         {busy ? <Loader2 className="animate-spin" /> : <RefreshCw />} {t('accounts.action.refresh')}
       </Button>
       <Button size="sm" variant="outline" onClick={() => act.openTest(a.id)}>
         <FlaskConical /> {t('accounts.action.test')}
       </Button>
-      {isBanned(a) ? (
-        <Button size="sm" variant="outline" onClick={() => act.reenable(a)} disabled={busy}>
-          <Power /> {t('accounts.action.reenable')}
-        </Button>
-      ) : (
+      {/* A banned account offers "Re-enable" next to the reason instead. */}
+      {!isBanned(a) && (
         <Button size="sm" variant="outline" onClick={() => act.setEnabled(a, !a.enabled)} disabled={busy}>
           {a.enabled ? <PowerOff /> : <Power />} {a.enabled ? t('common.disable') : t('common.enable')}
         </Button>
       )}
-      <Button size="sm" variant="outline" onClick={() => act.copyCredentials(a)} disabled={busy}>
-        <ClipboardCopy /> {t('accounts.action.copyCredentialsShort')}
-      </Button>
-      <Button
-        size="icon-sm"
-        variant="ghost"
-        className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-        onClick={async () => {
-          if (await act.remove(a)) onClose()
-        }}
-        disabled={busy}
-        aria-label={t('common.delete')}
-        title={t('common.delete')}
-      >
-        <Trash2 />
-      </Button>
+      <div className="ml-auto flex items-center gap-1">
+        {iconAction(t('accounts.action.copyCredentials'), <ClipboardCopy />, () => act.copyCredentials(a))}
+        {iconAction(
+          t('common.delete'),
+          <Trash2 />,
+          async () => {
+            if (await act.remove(a)) onClose()
+          },
+          'text-destructive hover:bg-destructive-soft hover:text-destructive',
+        )}
+      </div>
     </div>
   )
 }
 
-function OverviewTab({ account: a }: { account: Account }) {
+/** What is wrong with the account and the action that solves it. */
+function Problem({ account: a }: { account: PoolAccount }) {
+  const { t, lang } = useI18n()
+  const s = useAccountState(a)
+  if (!s.problem) return null
+  return (
+    <div role="alert" className={cn('flex flex-wrap items-center justify-between gap-3 rounded-2xl p-4 text-sm', s.tone === 'warning' ? 'bg-warning-soft' : 'bg-destructive-soft')}>
+      <div className="min-w-0 flex-1 basis-56">
+        <p className={cn('font-medium', s.tone === 'warning' ? 'text-warning' : 'text-destructive')}>{s.label}</p>
+        <p className="mt-0.5 break-words">{s.reason}</p>
+        {isBanned(a) && (
+          <p className="mt-1 text-xs text-muted-foreground">
+            {[t('accounts.badge.bannedTip'), a.banTime > 0 && dateTime(a.banTime, lang)].filter(Boolean).join(' · ')}
+          </p>
+        )}
+      </div>
+      <FixButton account={a} />
+    </div>
+  )
+}
+
+function OverviewTab({ account: a }: { account: PoolAccount }) {
   const { t, lang } = useI18n()
   const [privacy] = usePrivacyMode()
   const email = a.email ? (privacy && a.email.includes('@') ? maskEmail(a.email) : a.email) : '–'
+  const usageHint = [
+    t('accounts.usage.used', { used: creditCount(a.usageCurrent), pct: (a.usagePercent * 100).toFixed(1) }),
+    a.nextResetDate && t('accounts.usage.resets', { date: calendarDay(a.nextResetDate, lang) }),
+  ]
+  const trialEnds = a.trialExpiresAt * 1000 > Date.now() ? 'accounts.trial.expires' : 'accounts.trial.expired'
+  const trialHint = [
+    t('accounts.usage.used', { used: creditCount(a.trialUsageCurrent), pct: (a.trialUsagePercent * 100).toFixed(1) }),
+    a.trialExpiresAt > 0 &&
+      `${t(trialEnds, { when: timeAgo(a.trialExpiresAt, lang) })} (${dateTime(a.trialExpiresAt, lang)})`,
+    !isTrialActive(a) && t('accounts.trial.inactive'),
+  ]
   return (
     <>
-      {isBanned(a) && (
-        <Alert variant="destructive">
-          <AlertCircle />
-          <AlertTitle>{t('accounts.detail.bannedTitle', { status: a.banStatus })}</AlertTitle>
-          <AlertDescription>
-            {a.banReason || t('accounts.detail.bannedNoReason')}
-            {a.banTime > 0 && <span className="block opacity-80">{dateTime(a.banTime, lang)}</span>}
-          </AlertDescription>
-        </Alert>
-      )}
-      <Section title={t('accounts.detail.identity')}>
-        <dl className="divide-y">
-          <Field label={t('accounts.detail.email')}>{email}</Field>
-          {a.nickname && <Field label={t('accounts.detail.nickname')}>{a.nickname}</Field>}
-          <Field label={t('accounts.detail.userId')} mono copy={a.userId || undefined}>
-            {a.userId || '–'}
-          </Field>
-          <Field label={t('accounts.detail.accountId')} mono copy={a.id}>
-            {a.id}
-          </Field>
-          <Field label={t('accounts.detail.authMethod')}>
-            <AuthBadge account={a} />
-          </Field>
-          <Field label={t('accounts.detail.region')} mono>
-            {a.region || 'us-east-1'}
-          </Field>
-        </dl>
-      </Section>
+      <Problem account={a} />
 
-      <Section
-        title={t('accounts.detail.subscription')}
-        description={a.lastRefresh ? t('accounts.detail.lastRefresh', { when: timeAgo(a.lastRefresh, lang) }) : t('accounts.detail.neverRefreshed')}
-      >
-        <dl className="divide-y">
-          <Field label={t('accounts.detail.plan')}>
-            <PlanBadge account={a} />
-          </Field>
-          {a.daysRemaining > 0 && <Field label={t('accounts.detail.daysRemaining')}>{a.daysRemaining}</Field>}
-        </dl>
-        {a.usageLimit > 0 && (
-          <div className="mt-3 space-y-1.5">
-            <div className="flex justify-between text-xs">
-              <span className="text-muted-foreground">{t('accounts.detail.mainQuota')}</span>
-              <span className="tabular">
-                {a.usageCurrent.toFixed(1)} / {a.usageLimit.toFixed(0)} · {(a.usagePercent * 100).toFixed(1)}%
-              </span>
-            </div>
-            <UsageBar fraction={a.usagePercent} />
-            {a.nextResetDate && <p className="text-xs text-muted-foreground">{t('accounts.usage.resets', { date: a.nextResetDate })}</p>}
-          </div>
-        )}
+      <section className="space-y-3">
+        <div className="space-y-3">
+          {a.usageLimit > 0 ? (
+            <>
+              <Figure
+                size="lg"
+                label={t('accounts.col.credits')}
+                value={creditCount(Math.max(0, a.usageLimit - a.usageCurrent))}
+                unit={t('accounts.usage.of', { limit: creditCount(a.usageLimit) })}
+              />
+              <Meter remaining value={a.usagePercent * 100} label={t('accounts.col.credits')} className="h-2" />
+              <p className="text-[13px] text-muted-foreground tabular">{usageHint.filter(Boolean).join(' · ')}</p>
+            </>
+          ) : (
+            <Figure label={t('accounts.col.credits')} value="–" hint={t('accounts.usage.none')} />
+          )}
+        </div>
         {a.trialUsageLimit > 0 && (
-          <div className="mt-4 space-y-1.5">
-            <div className="flex justify-between text-xs">
-              <span className="text-muted-foreground">
-                {t('accounts.detail.trialQuota')} · {a.trialStatus || '–'}
-              </span>
-              <span className="tabular">
-                {a.trialUsageCurrent.toFixed(1)} / {a.trialUsageLimit.toFixed(0)} · {(a.trialUsagePercent * 100).toFixed(1)}%
+          <div className="space-y-2.5 pt-3">
+            <div className="flex items-baseline justify-between gap-4 text-[13px] tabular">
+              <span className="text-muted-foreground">{t('accounts.detail.trialQuota')}</span>
+              <span className="font-medium">
+                {creditCount(Math.max(0, a.trialUsageLimit - a.trialUsageCurrent))}{' '}
+                <span className="font-normal text-muted-foreground">{t('accounts.usage.leftOf', { limit: creditCount(a.trialUsageLimit) })}</span>
               </span>
             </div>
-            <UsageBar fraction={a.trialUsagePercent} />
-            {a.trialExpiresAt > 0 && (
-              <p className="text-xs text-muted-foreground">
-                {t('accounts.trial.expires', { when: timeAgo(a.trialExpiresAt, lang) })} · {dateTime(a.trialExpiresAt, lang)}
-              </p>
-            )}
+            <Meter remaining value={a.trialUsagePercent * 100} label={t('accounts.detail.trialQuota')} />
+            <p className="text-xs text-muted-foreground tabular">{trialHint.filter(Boolean).join(' · ')}</p>
           </div>
         )}
-      </Section>
+        <p className="text-xs text-muted-foreground">
+          {a.lastRefresh ? t('accounts.detail.lastRefresh', { when: timeAgo(a.lastRefresh, lang) }) : t('accounts.detail.neverRefreshed')}
+        </p>
+      </section>
 
       <Section title={t('accounts.detail.stats')} description={!a.enabled ? t('accounts.detail.statsDisabled') : undefined}>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          {[
-            [t('accounts.detail.requests'), compact(a.requestCount)],
-            [t('accounts.detail.errors'), compact(a.errorCount)],
-            [t('accounts.detail.tokens'), compact(a.totalTokens)],
-            [t('accounts.detail.credits'), a.totalCredits.toFixed(2)],
-          ].map(([k, v], i) => (
-            <div key={k} className="rounded-lg bg-muted/50 p-3">
-              <p className="text-[11px] text-muted-foreground">{k}</p>
-              <p className={cn('mt-0.5 text-lg font-semibold tabular', i === 1 && a.errorCount > 0 && 'text-destructive')}>{v}</p>
-            </div>
-          ))}
-        </div>
-        <p className="mt-3 text-xs text-muted-foreground">
-          {a.lastUsed ? t('accounts.lastUsed', { when: timeAgo(a.lastUsed, lang) }) : t('accounts.neverUsed')}
-        </p>
+        <SpecGrid className="sm:grid-cols-3">
+          <Spec label={t('accounts.detail.requests')}>{a.requestCount.toLocaleString()}</Spec>
+          <Spec label={t('accounts.detail.errors')} tone={a.requestCount > 0 && a.errorCount / a.requestCount >= ERROR_SHARE ? 'danger' : 'default'}>
+            {a.errorCount.toLocaleString()}
+          </Spec>
+          <Spec label={t('accounts.col.lastUsed')}>{a.lastUsed ? timeAgo(a.lastUsed, lang) : t('common.never')}</Spec>
+          <Spec label={t('accounts.detail.tokens')}>{compact(a.totalTokens)}</Spec>
+          <Spec label={t('accounts.detail.credits')}>{a.totalCredits.toFixed(2)}</Spec>
+        </SpecGrid>
+      </Section>
+
+      <Section title={t('accounts.detail.identity')}>
+        <RuleList>
+          <Row label={t('accounts.detail.email')}>{email}</Row>
+          {a.nickname && <Row label={t('accounts.detail.nickname')}>{a.nickname}</Row>}
+          <Row label={t('accounts.detail.plan')}>{a.subscriptionTitle || planLabel(a, t)}</Row>
+          {a.daysRemaining > 0 && <Row label={t('accounts.detail.daysRemaining')}>{a.daysRemaining}</Row>}
+          <Row label={t('accounts.detail.authMethod')}>{authLabel(a, t)}</Row>
+          <Row label={t('accounts.detail.region')} mono>
+            {a.region || 'us-east-1'}
+          </Row>
+          <Row label={t('accounts.detail.userId')} mono copy={a.userId || undefined}>
+            {a.userId || '–'}
+          </Row>
+          <Row label={t('accounts.detail.accountId')} mono copy={a.id}>
+            {a.id}
+          </Row>
+        </RuleList>
       </Section>
 
       <Section title={t('accounts.detail.technical')}>
-        <dl className="divide-y">
-          <Field label={t('accounts.detail.tokenExpiry')}>
+        <RuleList>
+          <Row label={t('accounts.detail.tokenExpiry')}>
             {isApiKeyAccount(a)
               ? t('accounts.token.noExpiry')
               : a.expiresAt
                 ? `${timeAgo(a.expiresAt, lang)} · ${dateTime(a.expiresAt, lang)}`
                 : '–'}
-          </Field>
-          <Field label={t('accounts.detail.hasToken')}>{a.hasToken ? t('common.yes') : t('common.no')}</Field>
-          <Field label={t('accounts.detail.machineId')} mono copy={a.machineId || undefined}>
-            {a.machineId || '–'}
-          </Field>
-          <Field label={t('accounts.detail.weight')}>{a.weight}</Field>
-          <Field label={t('accounts.detail.proxy')} mono>
+          </Row>
+          <Row label={t('accounts.detail.hasToken')}>{a.hasToken ? t('common.yes') : t('common.no')}</Row>
+          <Row label={t('accounts.detail.weight')}>{a.weight}</Row>
+          <Row label={t('accounts.detail.proxy')} mono={!!a.proxyURL}>
             {a.proxyURL || t('accounts.detail.proxyGlobal')}
-          </Field>
-        </dl>
+          </Row>
+          <Row label={t('accounts.detail.machineId')} mono copy={a.machineId || undefined}>
+            {a.machineId || '–'}
+          </Row>
+        </RuleList>
       </Section>
     </>
   )
@@ -344,7 +387,7 @@ function SettingsForm({ account: a }: { account: Account }) {
   return (
     <Section title={t('accounts.detail.settings')} description={t('accounts.detail.settingsHint')}>
       <form
-        className="space-y-4"
+        className="space-y-6"
         onSubmit={(e) => {
           e.preventDefault()
           save()
@@ -364,7 +407,7 @@ function SettingsForm({ account: a }: { account: Account }) {
               max={10}
               value={weight}
               onChange={(e) => setWeight(Math.max(0, Math.min(10, parseInt(e.target.value, 10) || 0)))}
-              className="h-8 w-16 text-right tabular"
+              className="w-16 text-right tabular"
             />
           </div>
           <Slider min={0} max={10} step={1} value={[weight]} onValueChange={(v) => setWeight(v[0] ?? 0)} aria-label={t('accounts.detail.weight')} />
@@ -377,7 +420,7 @@ function SettingsForm({ account: a }: { account: Account }) {
             value={proxyURL}
             onChange={(e) => setProxyURL(e.target.value)}
             placeholder="socks5://host:port"
-            className="font-mono text-xs"
+            className="font-mono text-[13px]"
             aria-invalid={!!proxyErr}
           />
           <p className={cn('text-xs', proxyErr ? 'text-destructive' : 'text-muted-foreground')}>{proxyErr || t('accounts.detail.proxyHint')}</p>
@@ -389,7 +432,7 @@ function SettingsForm({ account: a }: { account: Account }) {
               id="acc-mid"
               value={machineId}
               onChange={(e) => setMachineId(e.target.value)}
-              className="font-mono text-xs"
+              className="font-mono text-[13px]"
               aria-invalid={!!midErr}
             />
             <Button type="button" variant="outline" onClick={gen} disabled={genBusy}>
@@ -398,7 +441,7 @@ function SettingsForm({ account: a }: { account: Account }) {
           </div>
           <p className={cn('text-xs', midErr ? 'text-destructive' : 'text-muted-foreground')}>{midErr || t('accounts.detail.machineIdHint')}</p>
         </div>
-        <div className="flex justify-end gap-2 border-t pt-4">
+        <div className="flex justify-end gap-2">
           <Button type="button" variant="ghost" onClick={reset} disabled={!dirty || update.isPending}>
             {t('accounts.detail.discard')}
           </Button>
@@ -411,13 +454,20 @@ function SettingsForm({ account: a }: { account: Account }) {
   )
 }
 
-function OverageSection({ account: a }: { account: Account }) {
+function OverageSection({ account: a, reveal }: { account: Account; reveal: boolean }) {
   const { t, lang } = useI18n()
   const setOv = useSetOverage()
   const sync = useSyncOverage()
   const [error, setError] = useState('')
   const [pending, setPending] = useState<boolean | null>(null)
   useEffect(() => setError(''), [a.id])
+  const ref = useRef<HTMLElement>(null)
+  const switchRef = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    if (!reveal) return
+    switchRef.current?.focus({ preventScroll: true })
+    ref.current?.scrollIntoView({ block: 'start' })
+  }, [reveal])
   const notCapable = !!a.overageCapability && a.overageCapability !== 'OVERAGE_CAPABLE'
   const checked = pending ?? a.overageStatus === 'ENABLED'
   const statusLabel =
@@ -452,6 +502,7 @@ function OverageSection({ account: a }: { account: Account }) {
 
   return (
     <Section
+      ref={ref}
       title={t('accounts.overage.title')}
       description={t('accounts.overage.hint')}
       action={
@@ -460,34 +511,34 @@ function OverageSection({ account: a }: { account: Account }) {
         </Button>
       }
     >
-      <div className="flex items-center justify-between gap-4 rounded-lg border bg-muted/30 p-3">
+      <div className="flex items-center justify-between gap-6 rounded-2xl bg-tile p-4">
         <div className="min-w-0">
-          <Label htmlFor="acc-overage" className="text-sm">
+          <Label htmlFor="acc-overage" className="leading-snug">
             {setOv.isPending ? t('accounts.overage.switching') : statusLabel}
           </Label>
           {notCapable && <p className="mt-0.5 text-xs text-muted-foreground">{t('accounts.overage.notCapable')}</p>}
         </div>
         <div className="flex items-center gap-2">
           {setOv.isPending && <Loader2 className="size-4 animate-spin text-muted-foreground" />}
-          <Switch id="acc-overage" checked={checked} disabled={notCapable || setOv.isPending} onCheckedChange={toggle} />
+          <Switch ref={switchRef} id="acc-overage" checked={checked} disabled={notCapable || setOv.isPending} onCheckedChange={toggle} />
         </div>
       </div>
       {error && (
-        <Alert variant="destructive" className="mt-3">
+        <Alert variant="destructive">
           <AlertCircle />
           <AlertTitle>{t('accounts.overage.upstreamError')}</AlertTitle>
           <AlertDescription className="break-words">{error}</AlertDescription>
         </Alert>
       )}
-      <dl className="mt-3 divide-y">
-        <Field label={t('accounts.overage.capability')} mono>
+      <RuleList>
+        <Row label={t('accounts.overage.capability')} mono>
           {a.overageCapability || '–'}
-        </Field>
-        <Field label={t('accounts.overage.cap')}>${a.overageCap.toFixed(2)}</Field>
-        <Field label={t('accounts.overage.rate')}>${a.overageRate.toFixed(4)}</Field>
-        <Field label={t('accounts.overage.current')}>${a.currentOverages ? a.currentOverages.toFixed(4) : '0'}</Field>
-        <Field label={t('accounts.overage.checkedAt')}>{a.overageCheckedAt ? dateTime(a.overageCheckedAt, lang) : t('common.never')}</Field>
-      </dl>
+        </Row>
+        <Row label={t('accounts.overage.cap')}>${a.overageCap.toFixed(2)}</Row>
+        <Row label={t('accounts.overage.rate')}>${a.overageRate.toFixed(4)}</Row>
+        <Row label={t('accounts.overage.current')}>${a.currentOverages ? a.currentOverages.toFixed(4) : '0'}</Row>
+        <Row label={t('accounts.overage.checkedAt')}>{a.overageCheckedAt ? dateTime(a.overageCheckedAt, lang) : t('common.never')}</Row>
+      </RuleList>
     </Section>
   )
 }
@@ -511,7 +562,7 @@ function ModelsTab({ account: a }: { account: Account }) {
       description={t('accounts.models.hint')}
       action={
         <div className="flex gap-1.5">
-          <Button size="sm" variant="ghost" onClick={() => q.refetch()} disabled={q.isFetching} aria-label={t('accounts.models.reload')}>
+          <Button size="icon-sm" variant="ghost" onClick={() => q.refetch()} disabled={q.isFetching} aria-label={t('accounts.models.reload')}>
             <RefreshCw className={cn(q.isFetching && 'animate-spin')} />
           </Button>
           <Button
@@ -555,16 +606,16 @@ function ModelsTab({ account: a }: { account: Account }) {
           {t('accounts.models.empty')}
         </div>
       ) : (
-        <ul className="divide-y stagger">
+        <ul className="divide-y divide-border border-y border-border">
           {models.map((m) => (
-            <li key={m.modelId} className="flex items-start justify-between gap-3 py-2.5">
+            <li key={m.modelId} className="flex items-start justify-between gap-6 py-3">
               <div className="min-w-0">
                 <p className="truncate font-mono text-[13px]">{m.modelId}</p>
                 {(m.modelName || m.description) && (
-                  <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">{m.description || m.modelName}</p>
+                  <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">{m.description || m.modelName}</p>
                 )}
                 {m.tokenLimits && (
-                  <p className="mt-0.5 text-[11px] text-muted-foreground tabular">
+                  <p className="mt-1 text-xs text-muted-foreground tabular">
                     {t('accounts.models.limits', {
                       input: compact(m.tokenLimits.maxInputTokens),
                       output: compact(m.tokenLimits.maxOutputTokens),
@@ -572,9 +623,7 @@ function ModelsTab({ account: a }: { account: Account }) {
                   </p>
                 )}
               </div>
-              <Badge variant="outline" className="shrink-0 tabular">
-                {t('accounts.models.multiplier', { n: m.rateMultiplier || 1 })}
-              </Badge>
+              <span className="shrink-0 text-[13px] text-muted-foreground tabular">{t('accounts.models.multiplier', { n: m.rateMultiplier || 1 })}</span>
             </li>
           ))}
         </ul>

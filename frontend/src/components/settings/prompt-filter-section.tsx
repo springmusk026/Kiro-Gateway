@@ -1,18 +1,17 @@
-import { ArrowDown, ArrowUp, Filter, Plus, Regex, TextSearch, Trash2 } from 'lucide-react'
-import { useMemo } from 'react'
-import { Badge } from '@/components/ui/badge'
+import { ArrowDown, ArrowUp, Plus, Regex, TextSearch, Trash2 } from 'lucide-react'
+import { useMemo, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Separator } from '@/components/ui/separator'
 import { Switch } from '@/components/ui/switch'
 import { useI18n } from '@/lib/i18n'
 import type { MessageKey } from '@/locales/en'
 import { usePromptFilter, useSavePromptFilter } from '@/lib/queries.settings'
 import type { PromptFilterConfig, PromptFilterRule } from '@/lib/types'
 import { cn } from '@/lib/utils'
-import { SectionCard, SettingRow, runSave, useDraft } from './section-card'
+import { SectionCard, SettingRow, SettingRows, focusFirst, runSave, useDraft } from './section-card'
 
 const BUILTINS: { key: 'filterClaudeCode' | 'filterEnvNoise' | 'filterStripBoundaries'; label: MessageKey; hint: MessageKey }[] = [
   { key: 'filterClaudeCode', label: 'settings.pfClaudeCode', hint: 'settings.pfClaudeCodeHint' },
@@ -43,6 +42,10 @@ export function PromptFilterCard() {
   const save = useSavePromptFilter()
   const { draft, setDraft, dirty, reset, commit } = useDraft<PromptFilterConfig>(q.data)
 
+  // A new rule starts empty; that is a mistake only once its field has been left.
+  const [untouched, setUntouched] = useState<string | null>(null)
+  const added = useRef<string | null>(null)
+
   const errors = useMemo(() => {
     const out: Record<string, string> = {}
     for (const r of draft?.rules ?? []) {
@@ -54,35 +57,46 @@ export function PromptFilterCard() {
     }
     return out
   }, [draft, t])
-  const hasErrors = Object.keys(errors).length > 0
+  const errorIds = Object.keys(errors)
+  const visibleErrors = errorIds.some((id) => id !== untouched)
 
   const updateRule = (id: string, patch: Partial<PromptFilterRule>) =>
     setDraft((d) => ({ ...d, rules: d.rules.map((r) => (r.id === id ? { ...r, ...patch } : r)) }))
-  const move = (i: number, dir: -1 | 1) =>
-    setDraft((d) => {
-      const rules = [...d.rules]
-      const j = i + dir
-      if (j < 0 || j >= rules.length) return d
-      ;[rules[i], rules[j]] = [rules[j], rules[i]]
-      return { ...d, rules }
-    })
-  const addRule = (type: PromptFilterRule['type']) =>
-    setDraft((d) => ({
-      ...d,
-      rules: [...d.rules, { id: `rule-${Date.now()}`, name: '', type, match: '', replace: '', enabled: true }],
-    }))
+  // Moving and removing can disable or remove the button in use, so focus is placed by hand.
+  const move = (i: number, dir: -1 | 1) => {
+    if (!draft) return
+    const rules = [...draft.rules]
+    const j = i + dir
+    if (j < 0 || j >= rules.length) return
+    ;[rules[i], rules[j]] = [rules[j], rules[i]]
+    flushSync(() => setDraft((d) => ({ ...d, rules })))
+    const { id } = rules[j]
+    if (dir < 0) focusFirst(`pf-up-${id}`, `pf-down-${id}`)
+    else focusFirst(`pf-down-${id}`, `pf-up-${id}`)
+  }
+  const removeRule = (i: number) => {
+    if (!draft) return
+    const rules = draft.rules.filter((_, x) => x !== i)
+    flushSync(() => setDraft((d) => ({ ...d, rules })))
+    const next = rules[i] ?? rules[i - 1]
+    focusFirst(next ? `pf-del-${next.id}` : 'pf-add')
+  }
+  const addRule = (type: PromptFilterRule['type']) => {
+    const id = `rule-${Date.now()}`
+    added.current = id
+    setUntouched(id)
+    setDraft((d) => ({ ...d, rules: [...d.rules, { id, name: '', type, match: '', replace: '', enabled: true }] }))
+  }
 
   return (
     <SectionCard
-      icon={Filter}
-      title={t('settings.promptFilter')}
-      description={t('settings.promptFilterDesc')}
       loading={!draft}
       dirty={dirty}
       saving={save.isPending}
-      saveDisabled={hasErrors}
+      saveDisabled={errorIds.length > 0}
+      saveBlocked={t('settings.pfFinish')}
       onReset={reset}
-      error={dirty && hasErrors ? t('settings.pfFix') : null}
+      error={dirty && visibleErrors ? t('settings.pfFix') : null}
       onSave={async () => {
         if (!draft) return
         const payload: PromptFilterConfig = {
@@ -96,140 +110,161 @@ export function PromptFilterCard() {
       }}
     >
       {draft && (
-        <div className="space-y-5">
-          <div className="space-y-4">
-            {BUILTINS.map((b) => (
-              <SettingRow key={b.key} id={`pf-${b.key}`} label={t(b.label)} hint={t(b.hint)}>
-                <Switch
-                  id={`pf-${b.key}`}
-                  checked={draft[b.key]}
-                  onCheckedChange={(v) => setDraft((d) => ({ ...d, [b.key]: v }))}
-                />
-              </SettingRow>
-            ))}
-          </div>
-          <Separator />
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <p className="text-sm font-medium">{t('settings.pfRules')}</p>
-              <p className="text-[13px] text-muted-foreground">{t('settings.pfRulesHint')}</p>
-            </div>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button type="button" variant="outline" size="sm">
-                  <Plus />
-                  {t('settings.pfAddRule')}
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem onSelect={() => addRule('regex')}>
-                  <Regex />
-                  {t('settings.pfTypeRegex')}
-                </DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => addRule('lines-containing')}>
-                  <TextSearch />
-                  {t('settings.pfTypeLines')}
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
-          {draft.rules.length === 0 ? (
-            <p className="rounded-lg border border-dashed px-4 py-6 text-center text-sm text-muted-foreground">
-              {t('settings.pfNoRules')}
-            </p>
-          ) : (
-            <ol className="space-y-3">
-              {draft.rules.map((r, i) => (
-                <li
-                  key={r.id}
-                  className={cn('rounded-lg border bg-background p-3 transition-opacity', !r.enabled && 'opacity-70')}
+        <SettingRows>
+          {BUILTINS.map((b) => (
+            <SettingRow key={b.key} id={`pf-${b.key}`} label={t(b.label)} hint={t(b.hint)}>
+              <Switch
+                id={`pf-${b.key}`}
+                aria-describedby={`pf-${b.key}-hint`}
+                checked={draft[b.key]}
+                onCheckedChange={(v) => setDraft((d) => ({ ...d, [b.key]: v }))}
+              />
+            </SettingRow>
+          ))}
+          <div>
+            <div className="flex flex-wrap items-start justify-between gap-x-10 gap-y-3 sm:flex-nowrap">
+              <div className="min-w-0">
+                <h3 className="font-sans text-sm tracking-normal">{t('settings.pfRules')}</h3>
+                <p className="mt-1 max-w-prose text-[13px] leading-relaxed text-muted-foreground">{t('settings.pfRulesHint')}</p>
+              </div>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button id="pf-add" type="button" variant="outline" size="sm">
+                    <Plus />
+                    {t('settings.pfAddRule')}
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent
+                  align="end"
+                  onCloseAutoFocus={(e) => {
+                    if (!added.current) return
+                    e.preventDefault()
+                    focusFirst(`pf-m-${added.current}`)
+                    added.current = null
+                  }}
                 >
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Switch
-                      checked={r.enabled}
-                      aria-label={t('common.enabled')}
-                      onCheckedChange={(v) => updateRule(r.id, { enabled: v })}
-                    />
-                    <Badge variant="outline" className="gap-1 font-mono text-[11px]">
-                      {r.type === 'regex' ? <Regex /> : <TextSearch />}
-                      {r.type === 'regex' ? t('settings.pfTypeRegex') : t('settings.pfTypeLines')}
-                    </Badge>
-                    <Input
-                      aria-label={t('settings.pfName')}
-                      placeholder={t('settings.pfNamePlaceholder')}
-                      value={r.name}
-                      onChange={(e) => updateRule(r.id, { name: e.target.value })}
-                      className="h-8 min-w-0 flex-1 basis-40"
-                    />
-                    <div className="ml-auto flex items-center">
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon-sm"
-                        disabled={i === 0}
-                        onClick={() => move(i, -1)}
-                        aria-label={t('settings.moveUp')}
-                      >
-                        <ArrowUp />
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon-sm"
-                        disabled={i === draft.rules.length - 1}
-                        onClick={() => move(i, 1)}
-                        aria-label={t('settings.moveDown')}
-                      >
-                        <ArrowDown />
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon-sm"
-                        className="text-muted-foreground hover:text-destructive"
-                        onClick={() => setDraft((d) => ({ ...d, rules: d.rules.filter((x) => x.id !== r.id) }))}
-                        aria-label={t('settings.remove')}
-                      >
-                        <Trash2 />
-                      </Button>
-                    </div>
-                  </div>
-                  <div className={cn('mt-3 grid gap-3', r.type === 'regex' && 'sm:grid-cols-2')}>
-                    <div className="space-y-1.5">
-                      <Label htmlFor={`pf-m-${r.id}`} className="text-xs text-muted-foreground">
-                        {r.type === 'regex' ? t('settings.pfPattern') : t('settings.pfContains')}
-                      </Label>
-                      <Input
-                        id={`pf-m-${r.id}`}
-                        className="font-mono text-[13px]"
-                        value={r.match}
-                        aria-invalid={!!errors[r.id]}
-                        placeholder={r.type === 'regex' ? '(?i)some\\s+noise' : '<system-reminder>'}
-                        onChange={(e) => updateRule(r.id, { match: e.target.value })}
-                      />
-                      {errors[r.id] && <p className="text-xs text-destructive">{errors[r.id]}</p>}
-                    </div>
-                    {r.type === 'regex' && (
-                      <div className="space-y-1.5">
-                        <Label htmlFor={`pf-r-${r.id}`} className="text-xs text-muted-foreground">
-                          {t('settings.pfReplace')}
-                        </Label>
-                        <Input
-                          id={`pf-r-${r.id}`}
-                          className="font-mono text-[13px]"
-                          value={r.replace ?? ''}
-                          placeholder={t('settings.pfReplacePlaceholder')}
-                          onChange={(e) => updateRule(r.id, { replace: e.target.value })}
-                        />
-                      </div>
-                    )}
-                  </div>
-                </li>
-              ))}
-            </ol>
-          )}
-        </div>
+                  <DropdownMenuItem onSelect={() => addRule('regex')}>
+                    <Regex />
+                    {t('settings.pfTypeRegex')}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => addRule('lines-containing')}>
+                    <TextSearch />
+                    {t('settings.pfTypeLines')}
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
+            {draft.rules.length === 0 ? (
+              <p className="mt-3 text-[13px] text-muted-foreground">{t('settings.pfNoRules')}</p>
+            ) : (
+              <ol className="mt-4 divide-y divide-border border-t border-border">
+                {draft.rules.map((r, i) => (
+                  <RuleRow
+                    key={r.id}
+                    rule={r}
+                    index={i}
+                    last={i === draft.rules.length - 1}
+                    error={r.id === untouched ? undefined : errors[r.id]}
+                    onMatchBlur={() => setUntouched((id) => (id === r.id ? null : id))}
+                    onChange={(patch) => updateRule(r.id, patch)}
+                    onMove={(dir) => move(i, dir)}
+                    onRemove={() => removeRule(i)}
+                  />
+                ))}
+              </ol>
+            )}
+          </div>
+        </SettingRows>
       )}
     </SectionCard>
+  )
+}
+
+/** One custom rule: what it is and its order on the first line, what it matches below. */
+function RuleRow({
+  rule: r,
+  index,
+  last,
+  error,
+  onMatchBlur,
+  onChange,
+  onMove,
+  onRemove,
+}: {
+  rule: PromptFilterRule
+  index: number
+  last: boolean
+  error?: string
+  onMatchBlur: () => void
+  onChange: (patch: Partial<PromptFilterRule>) => void
+  onMove: (dir: -1 | 1) => void
+  onRemove: () => void
+}) {
+  const { t } = useI18n()
+  const regex = r.type === 'regex'
+  const name = r.name.trim() || t('settings.pfRuleN', { n: index + 1 })
+  return (
+    <li aria-label={name} className="space-y-4 py-5 last:pb-0">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <Switch checked={r.enabled} aria-label={`${name}: ${t('common.enabled')}`} onCheckedChange={(v) => onChange({ enabled: v })} />
+        <Input
+          aria-label={`${t('settings.pfName')}, ${t('settings.pfRuleN', { n: index + 1 })}`}
+          placeholder={t('settings.pfNamePlaceholder')}
+          value={r.name}
+          onChange={(e) => onChange({ name: e.target.value })}
+          className="min-w-0 flex-1 basis-36"
+        />
+        <span className="text-[13px] text-muted-foreground max-sm:order-last max-sm:w-full">{regex ? t('settings.pfTypeRegex') : t('settings.pfTypeLines')}</span>
+        <div className="flex items-center text-muted-foreground">
+          <Button type="button" variant="ghost" size="icon-sm" disabled={index === 0} onClick={() => onMove(-1)} id={`pf-up-${r.id}`} aria-label={`${name}: ${t('settings.moveUp')}`}>
+            <ArrowUp />
+          </Button>
+          <Button type="button" variant="ghost" size="icon-sm" disabled={last} onClick={() => onMove(1)} id={`pf-down-${r.id}`} aria-label={`${name}: ${t('settings.moveDown')}`}>
+            <ArrowDown />
+          </Button>
+          <Button type="button" variant="ghost" size="icon-sm" className="hover:text-destructive" onClick={onRemove} id={`pf-del-${r.id}`} aria-label={`${name}: ${t('settings.remove')}`}>
+            <Trash2 />
+          </Button>
+        </div>
+      </div>
+      <div className={cn('grid gap-4 sm:pl-12', regex && 'sm:grid-cols-2')}>
+        <div className="space-y-2">
+          <Label htmlFor={`pf-m-${r.id}`} className="text-[13px] font-normal text-muted-foreground">
+            {regex ? t('settings.pfPattern') : t('settings.pfContains')}
+          </Label>
+          <Input
+            id={`pf-m-${r.id}`}
+            className="font-mono text-[13px]"
+            spellCheck={false}
+            value={r.match}
+            aria-invalid={!!error}
+            aria-describedby={error && `pf-m-${r.id}-error`}
+            placeholder={regex ? '(?i)some\\s+noise' : '<system-reminder>'}
+            onChange={(e) => onChange({ match: e.target.value })}
+            onBlur={onMatchBlur}
+          />
+          {error && (
+            <p id={`pf-m-${r.id}-error`} className="text-[13px] text-destructive">
+              {error}
+            </p>
+          )}
+        </div>
+        {regex && (
+          <div className="space-y-2">
+            <Label htmlFor={`pf-r-${r.id}`} className="text-[13px] font-normal text-muted-foreground">
+              {t('settings.pfReplace')}
+            </Label>
+            <Input
+              id={`pf-r-${r.id}`}
+              className="font-mono text-[13px]"
+              spellCheck={false}
+              value={r.replace ?? ''}
+              placeholder={t('settings.pfReplacePlaceholder')}
+              onChange={(e) => onChange({ replace: e.target.value })}
+            />
+          </div>
+        )}
+      </div>
+    </li>
   )
 }

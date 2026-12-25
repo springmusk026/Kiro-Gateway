@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { Download, Loader2, Power, PowerOff, RefreshCw, RotateCcw, Trash2, X } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { toast } from 'sonner'
 import { useConfirm } from '@/components/app/confirm'
 import { Button } from '@/components/ui/button'
@@ -9,15 +10,18 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { useI18n } from '@/lib/i18n'
 import { qk } from '@/lib/queries'
 import { accountApi, invalidateAccounts } from '@/lib/queries.accounts'
+import type { Account } from '@/lib/types'
 import { errMsg } from './lib'
+import { clearRefreshFailure, recordRefreshFailure } from './refresh-failures'
 
 type Op = 'enable' | 'disable' | 'refresh' | 'models' | 'delete'
 
-export function BatchBar({ ids, onClear, onExport }: { ids: string[]; onClear: () => void; onExport: () => void }) {
+export function BatchBar({ accounts, onClear, onExport }: { accounts: Account[]; onClear: () => void; onExport: () => void }) {
   const { t } = useI18n()
   const qc = useQueryClient()
   const confirm = useConfirm()
   const [running, setRunning] = useState<Op | null>(null)
+  const ids = accounts.map((a) => a.id)
   const n = ids.length
 
   const sequential = async (fn: (id: string) => Promise<unknown>, label: (done: number) => string) => {
@@ -65,8 +69,15 @@ export function BatchBar({ ids, onClear, onExport }: { ids: string[]; onClear: (
         const tid = toast.loading(t('accounts.batch.refreshing', { n }))
         try {
           const r = await accountApi.batch<{ refreshed: number; failed: number }>(ids, 'refresh')
+          await invalidateAccounts(qc)
+          // The gateway only counts the failures. Accounts it did refresh report a newer
+          // time than the one recorded here, so only those that failed keep the mark.
+          for (const a of accounts) {
+            if (r.failed) recordRefreshFailure(a.id, { error: t('accounts.batch.refreshFailedReason'), lastRefresh: a.lastRefresh })
+            else clearRefreshFailure(a.id)
+          }
           const msg = t('accounts.batch.refreshResult', { ok: r.refreshed, fail: r.failed })
-          if (r.failed > 0) toast.warning(msg, { id: tid })
+          if (r.failed > 0) toast.warning(msg, { id: tid, description: t('accounts.batch.refreshFailedHint') })
           else toast.success(msg, { id: tid })
         } catch (e) {
           toast.error(errMsg(e), { id: tid })
@@ -105,18 +116,19 @@ export function BatchBar({ ids, onClear, onExport }: { ids: string[]; onClear: (
     </Tooltip>
   )
 
-  return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-4 z-40 flex justify-center px-4 lg:pl-[256px]">
+  // Outside <main>: its entrance animation leaves a transform, which would pin the bar to the page instead of the screen.
+  return createPortal(
+    <div className="pointer-events-none fixed inset-x-0 bottom-4 z-40 flex justify-center px-3 lg:pl-[256px]">
       <div
         role="toolbar"
         aria-label={t('accounts.batch.toolbar')}
-        className="pointer-events-auto flex max-w-full items-center gap-1 overflow-x-auto rounded-2xl border bg-popover/95 p-1.5 shadow-lg backdrop-blur-md animate-rise"
+        className="pointer-events-auto flex max-w-full items-center gap-0.5 overflow-x-auto sm:gap-1 rounded-full border bg-popover p-1.5 shadow-overlay animate-rise"
       >
-        <span className="flex shrink-0 items-center gap-2 px-2 text-sm font-medium">
-          <span className="grid h-6 min-w-6 place-items-center rounded-full bg-primary px-1.5 text-xs text-primary-foreground tabular">{n}</span>
-          <span className="hidden sm:inline">{t('accounts.batch.selected')}</span>
+        <span className="flex shrink-0 items-center gap-1.5 pl-3.5 pr-2 text-sm font-medium">
+          <span className="tabular">{n}</span>
+          <span className="hidden font-normal text-muted-foreground sm:inline">{t('accounts.batch.selected')}</span>
         </span>
-        <Separator orientation="vertical" className="mx-1 h-6" />
+        <Separator orientation="vertical" className="h-6 sm:mx-1" />
         {btn('enable', <Power />, t('common.enable'))}
         {btn('disable', <PowerOff />, t('common.disable'))}
         {btn('refresh', <RefreshCw />, t('accounts.batch.refresh'))}
@@ -130,8 +142,8 @@ export function BatchBar({ ids, onClear, onExport }: { ids: string[]; onClear: (
           </TooltipTrigger>
           <TooltipContent className="md:hidden">{t('accounts.export.button')}</TooltipContent>
         </Tooltip>
-        {btn('delete', <Trash2 />, t('common.delete'), 'text-destructive hover:bg-destructive/10 hover:text-destructive')}
-        <Separator orientation="vertical" className="mx-1 h-6" />
+        {btn('delete', <Trash2 />, t('common.delete'), 'text-destructive hover:bg-destructive-soft hover:text-destructive')}
+        <Separator orientation="vertical" className="h-6 sm:mx-1" />
         <Tooltip>
           <TooltipTrigger asChild>
             <Button size="icon" variant="ghost" className="size-8" onClick={onClear} aria-label={t('accounts.batch.clear')}>
@@ -141,6 +153,7 @@ export function BatchBar({ ids, onClear, onExport }: { ids: string[]; onClear: (
           <TooltipContent>{t('accounts.batch.clear')}</TooltipContent>
         </Tooltip>
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }

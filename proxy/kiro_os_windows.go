@@ -23,11 +23,11 @@ func kiroOSRelease() string {
 // rewrite it the way it does GetVersionEx.
 func windowsOSBuild() (string, error) {
 	var vi struct {
-		Size          uint32
-		Major, Minor  uint32
-		Build         uint32
-		Platform      uint32
-		CSDVersion    [128]uint16
+		Size         uint32
+		Major, Minor uint32
+		Build        uint32
+		Platform     uint32
+		CSDVersion   [128]uint16
 	}
 	vi.Size = uint32(unsafe.Sizeof(vi))
 	r1, _, _ := syscall.NewLazyDLL("ntdll.dll").NewProc("RtlGetVersion").Call(uintptr(unsafe.Pointer(&vi)))

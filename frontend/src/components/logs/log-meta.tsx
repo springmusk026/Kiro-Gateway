@@ -1,5 +1,5 @@
-import { Ban, CircleAlert, CircleCheck, CircleHelp, CreditCard, Gauge, KeyRound, UserX, type LucideIcon, CircleSlash } from 'lucide-react'
-import { Badge } from '@/components/ui/badge'
+import { Ban, CircleHelp, CreditCard, Gauge, KeyRound, UserX, type LucideIcon, CircleSlash } from 'lucide-react'
+import { StatusText } from '@/components/app/figure'
 import { useI18n } from '@/lib/i18n'
 import type { MessageKey } from '@/locales/en'
 import { cn } from '@/lib/utils'
@@ -21,47 +21,27 @@ export const ENDPOINT_LABEL: Record<string, MessageKey> = {
   count_tokens: 'logs.ep.count_tokens',
 }
 
+/** The words and tone for how a request ended. A known error type is more use than "Error". */
+export function useStatusLabel(log: { status: string; errorType?: string }): { label: string; tone: 'success' | 'danger' | 'muted' } {
+  const { t } = useI18n()
+  if (log.status === 'success') return { label: t('logs.success'), tone: 'success' }
+  if (log.status === 'cancelled') return { label: t('logs.cancelled'), tone: 'muted' }
+  const meta = ERROR_TYPES.find((e) => e.id === log.errorType)
+  return { label: meta && meta.id !== 'unknown' ? t(meta.label) : t('logs.error'), tone: 'danger' }
+}
+
 export function EndpointChip({ endpoint }: { endpoint: string }) {
   const { t } = useI18n()
   const key = ENDPOINT_LABEL[endpoint]
-  return (
-    <span
-      className={cn(
-        'inline-flex items-center rounded-md border px-1.5 py-0.5 font-mono text-[11px]',
-        endpoint === 'claude' && 'border-primary/30 bg-primary/[0.06] text-primary',
-        endpoint === 'openai' && 'border-success/30 bg-success/[0.07] text-success',
-        endpoint === 'responses' && 'border-info/30 bg-info/[0.07] text-info',
-        endpoint === 'count_tokens' && 'border-border bg-muted/50 text-muted-foreground',
-      )}
-    >
-      {key ? t(key) : endpoint || '–'}
-    </span>
-  )
+  return <span className="text-[13px] whitespace-nowrap text-muted-foreground">{key ? t(key) : endpoint || '–'}</span>
 }
 
 export function StatusBadge({ log }: { log: { status: string } }) {
-  const { t } = useI18n()
-  if (log.status === 'success') {
-    return (
-      <Badge variant="outline" className="border-success/30 bg-success/[0.08] text-success">
-        <CircleCheck />
-        {t('logs.success')}
-      </Badge>
-    )
-  }
-  if (log.status === 'cancelled') {
-    return (
-      <Badge variant="outline" className="text-muted-foreground" title={t('logs.cancelledHint')}>
-        <CircleSlash />
-        {t('logs.cancelled')}
-      </Badge>
-    )
-  }
+  const { label, tone } = useStatusLabel({ status: log.status })
   return (
-    <Badge variant="outline" className="border-destructive/30 bg-destructive/[0.08] text-destructive">
-      <CircleAlert />
-      {t('logs.error')}
-    </Badge>
+    <StatusText tone={tone} className={cn('text-[13px]', tone === 'danger' && 'text-destructive', tone === 'muted' && 'text-muted-foreground')}>
+      {label}
+    </StatusText>
   )
 }
 
@@ -70,16 +50,9 @@ export function ErrorTypeBadge({ type }: { type: string }) {
   if (!type) return null
   const meta = ERROR_TYPES.find((e) => e.id === type) ?? ERROR_TYPES[ERROR_TYPES.length - 1]
   return (
-    <Badge
-      variant="outline"
-      className={cn(
-        'font-normal',
-        (type === 'quota' || type === 'overage') && 'border-warning/40 text-warning',
-        (type === 'suspended' || type === 'auth') && 'border-destructive/30 text-destructive',
-      )}
-    >
-      <meta.icon />
+    <span className="inline-flex items-center gap-2 text-sm font-medium">
+      <meta.icon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
       {t(meta.label)}
-    </Badge>
+    </span>
   )
 }

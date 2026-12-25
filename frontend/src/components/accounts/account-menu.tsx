@@ -38,7 +38,7 @@ export function AccountMenu({ account: a }: { account: Account }) {
           variant="ghost"
           size="icon"
           className="size-8"
-          aria-label={t('accounts.action.menu')}
+          aria-label={t('accounts.action.menu', { name: act.name(a) })}
           onClick={(e) => e.stopPropagation()}
         >
           {busy ? <Loader2 className="size-4 animate-spin" /> : <MoreHorizontal className="size-4" />}
@@ -61,7 +61,7 @@ export function AccountMenu({ account: a }: { account: Account }) {
         <DropdownMenuItem onSelect={() => act.refreshModels(a)} disabled={busy}>
           <RotateCcw /> {t('accounts.action.refreshModels')}
         </DropdownMenuItem>
-        <DropdownMenuItem onSelect={() => act.openDetail(a.id, 'settings')}>
+        <DropdownMenuItem onSelect={() => act.openDetail(a.id, 'settings', 'overages')}>
           <CreditCard /> {t('accounts.action.overage')}
         </DropdownMenuItem>
         <DropdownMenuItem onSelect={() => act.copyCredentials(a)} disabled={busy}>

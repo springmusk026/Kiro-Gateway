@@ -146,7 +146,7 @@ describe('copyToClipboard', () => {
   it('uses the async clipboard API', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined)
     vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } })
-    await copyToClipboard('ksk_x')
+    expect(await copyToClipboard('ksk_x')).toBe(true)
     expect(writeText).toHaveBeenCalledWith('ksk_x')
   })
 
@@ -154,8 +154,32 @@ describe('copyToClipboard', () => {
     vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText: vi.fn().mockRejectedValue(new Error('denied')) } })
     const exec = vi.fn().mockReturnValue(true)
     Object.defineProperty(document, 'execCommand', { value: exec, configurable: true })
-    await copyToClipboard('fallback')
+    expect(await copyToClipboard('fallback')).toBe(true)
     expect(exec).toHaveBeenCalledWith('copy')
     expect(document.querySelector('textarea')).toBeNull()
+  })
+
+  it('copies from inside an open dialog and keeps the focus', async () => {
+    vi.stubGlobal('navigator', { ...navigator, clipboard: undefined })
+    document.body.innerHTML = '<div role="dialog"><button>Copy</button></div>'
+    const dialog = document.querySelector('[role="dialog"]')!
+    const button = document.querySelector('button')!
+    button.focus()
+    let host: Element | null = null
+    const exec = vi.fn(() => {
+      host = document.querySelector('textarea')?.parentElement ?? null
+      return true
+    })
+    Object.defineProperty(document, 'execCommand', { value: exec, configurable: true })
+    expect(await copyToClipboard('x')).toBe(true)
+    expect(host).toBe(dialog)
+    expect(document.activeElement).toBe(button)
+    document.body.innerHTML = ''
+  })
+
+  it('reports a failed copy', async () => {
+    vi.stubGlobal('navigator', { ...navigator, clipboard: undefined })
+    Object.defineProperty(document, 'execCommand', { value: vi.fn(() => false), configurable: true })
+    expect(await copyToClipboard('x')).toBe(false)
   })
 })

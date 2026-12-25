@@ -14,7 +14,12 @@ export const isRange = (v: unknown): v is AnalyticsRange => typeof v === 'string
 export const FILTER_DIMS = ['model', 'account', 'apiKey', 'endpoint'] as const satisfies readonly (keyof AnalyticsFilters & AnalyticsDimension)[]
 export type FilterDim = (typeof FILTER_DIMS)[number]
 
-export type AnalyticsSearch = AnalyticsFilters & { range?: AnalyticsRange }
+/** The figures of the lead panel; each one selects a chart. */
+const METRICS = ['requests', 'success', 'cost', 'tokens'] as const
+export type AnalyticsMetric = (typeof METRICS)[number]
+export const isMetric = (v: unknown): v is AnalyticsMetric => (METRICS as readonly unknown[]).includes(v)
+
+export type AnalyticsSearch = AnalyticsFilters & { range?: AnalyticsRange; metric?: AnalyticsMetric }
 
 const RANGE_KEY = 'kiro_analytics_range'
 export function readStoredRange(): AnalyticsRange {
@@ -41,6 +46,16 @@ export function change(cur: number, prev: number): number | null {
 }
 
 export const ratio = (part: number, total: number) => (total > 0 ? part / total : 0)
+
+export const fmtBytes = (n: number) => {
+  const units = ['B', 'KB', 'MB', 'GB', 'TB']
+  let i = 0
+  while (n >= 1024 && i < units.length - 1) {
+    n /= 1024
+    i++
+  }
+  return `${i ? n.toFixed(1) : n} ${units[i]}`
+}
 
 /** "per hour" / "per day" for a bucket size in seconds. */
 export function perBucket(t: TFn, sec: number): string {

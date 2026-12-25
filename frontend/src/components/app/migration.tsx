@@ -75,7 +75,7 @@ export function MigrationPanel({ status, onDone, compact }: { status: MigrationS
 
   return (
     <div className="min-w-0 space-y-4">
-      <div className="flex min-w-0 items-center gap-3 rounded-lg border bg-muted/30 p-3">
+      <div className="flex min-w-0 items-center gap-3 rounded-xl bg-tile p-3">
         <FileJson className="size-5 shrink-0 text-muted-foreground" />
         <div className="min-w-0 flex-1">
           <p className="font-mono text-xs break-all">{s.jsonPath}</p>
@@ -121,7 +121,7 @@ export function MigrationPanel({ status, onDone, compact }: { status: MigrationS
       )}
 
       {s.state === 'diverged' && confirmReplace && (
-        <div className="flex gap-2 rounded-lg border border-destructive/40 bg-destructive/[0.06] p-3 text-[13px]">
+        <div className="flex gap-2 rounded-xl bg-destructive-soft p-3 text-[13px]">
           <AlertTriangle className="mt-0.5 size-4 shrink-0 text-destructive" />
           <div className="space-y-2">
             <p>{t('migration.replaceWarn', { n: s.dbAccounts })}</p>
@@ -202,10 +202,7 @@ export function MigrationPrompt() {
     <Dialog open={open} onOpenChange={(v) => (v ? setOpen(true) : later())}>
       <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-lg [&>*]:min-w-0">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <Database className="size-5 text-primary" />
-            {t(copy.title)}
-          </DialogTitle>
+          <DialogTitle>{t(copy.title)}</DialogTitle>
           <DialogDescription>{t(copy.text)}</DialogDescription>
         </DialogHeader>
         <MigrationPanel status={s} onDone={() => setOpen(false)} />
@@ -235,7 +232,7 @@ export function MigrationSettingsBlock() {
   }
   const copy = migrationCopy(s.state)
   return (
-    <div className="space-y-3 rounded-xl border border-primary/25 bg-primary/[0.03] p-4">
+    <div className="space-y-3 rounded-xl bg-tile p-4">
       <div>
         <p className="flex items-center gap-2 font-medium">
           {t(copy.title)}

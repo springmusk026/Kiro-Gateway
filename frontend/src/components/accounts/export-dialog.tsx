@@ -10,9 +10,10 @@ import { copyToClipboard } from '@/lib/format'
 import { useI18n } from '@/lib/i18n'
 import { accountApi } from '@/lib/queries.accounts'
 import type { Account } from '@/lib/types'
-import { HealthDot, PlanBadge } from './account-bits'
+import { AccountStatus } from './account-bits'
 import { useAccountActions } from './actions'
-import { authLabel, credentialsFromExport, downloadJson, errMsg, matchesSearch } from './lib'
+import { authLabel, credentialsFromExport, downloadJson, errMsg, matchesSearch, planLabel } from './lib'
+import { useReturnFocus } from '@/hooks/use-return-focus'
 
 export function ExportDialog({
   open,
@@ -29,6 +30,7 @@ export function ExportDialog({
 }) {
   const { t } = useI18n()
   const act = useAccountActions()
+  const returnFocus = useReturnFocus(open)
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [q, setQ] = useState('')
   const [busy, setBusy] = useState<'copy' | 'download' | null>(null)
@@ -56,7 +58,7 @@ export function ExportDialog({
         downloadJson(data, `kiro-accounts-${new Date().toISOString().slice(0, 10)}.json`)
         toast.success(t('accounts.export.downloaded', { n: data.accounts.length }))
       } else {
-        await copyToClipboard(JSON.stringify(data.accounts.map(credentialsFromExport), null, 2))
+        if (!(await copyToClipboard(JSON.stringify(data.accounts.map(credentialsFromExport), null, 2)))) throw new Error(t('common.copyFailed'))
         toast.success(t('accounts.export.copied', { n: data.accounts.length }))
       }
     } catch (e) {
@@ -68,21 +70,21 @@ export function ExportDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle>{t('accounts.export.title')}</DialogTitle>
+      <DialogContent className="max-h-[92svh] grid-cols-1 gap-5 overflow-y-auto sm:max-w-xl sm:p-7" onCloseAutoFocus={returnFocus}>
+        <DialogHeader className="pr-8 text-left">
+          <DialogTitle className="text-[22px]">{t('accounts.export.title')}</DialogTitle>
           <DialogDescription>{t('accounts.export.description')}</DialogDescription>
         </DialogHeader>
-        <Alert className="border-warning/40 bg-warning/8">
-          <ShieldAlert className="text-warning" />
+        <Alert className="border-transparent bg-warning-soft">
+          <ShieldAlert className="!text-warning" />
           <AlertTitle>{t('accounts.export.secretsTitle')}</AlertTitle>
-          <AlertDescription>{t('accounts.export.secretsText')}</AlertDescription>
+          <AlertDescription className="text-foreground">{t('accounts.export.secretsText')}</AlertDescription>
         </Alert>
-        <div className="space-y-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="relative min-w-40 flex-1">
-              <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-              <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('common.search')} className="h-8 pl-8" />
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center gap-1">
+            <div className="relative mr-1 min-w-40 flex-1 basis-full sm:basis-0">
+              <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+              <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('common.search')} aria-label={t('common.search')} className="h-9 rounded-full pl-10 text-[13px]" />
             </div>
             <Button size="sm" variant="ghost" onClick={() => setSelected(new Set(accounts.map((a) => a.id)))}>
               {t('common.all')}
@@ -94,9 +96,9 @@ export function ExportDialog({
               {t('accounts.export.matchFilter')}
             </Button>
           </div>
-          <div className="max-h-72 divide-y overflow-y-auto rounded-lg border">
+          <div className="max-h-72 divide-y divide-border overflow-y-auto border-y border-border">
             {shown.map((a) => (
-              <label key={a.id} className="flex cursor-pointer items-center gap-3 px-3 py-2 text-sm hover:bg-muted/50">
+              <label key={a.id} className="flex min-h-11 cursor-pointer items-center gap-3 px-1 py-2 text-sm transition-colors hover:bg-tile">
                 <Checkbox
                   checked={selected.has(a.id)}
                   onCheckedChange={(v) =>
@@ -108,10 +110,13 @@ export function ExportDialog({
                     })
                   }
                 />
-                <HealthDot account={a} />
-                <span className="min-w-0 flex-1 truncate">{act.name(a)}</span>
-                <span className="hidden text-xs text-muted-foreground sm:inline">{authLabel(a, t)}</span>
-                <PlanBadge account={a} />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-medium">{act.name(a)}</span>
+                  <span className="block truncate text-xs text-muted-foreground">
+                    {[(a.subscriptionType || a.subscriptionTitle) && planLabel(a, t), authLabel(a, t)].filter(Boolean).join(' · ')}
+                  </span>
+                </span>
+                <AccountStatus account={a} className="shrink-0 [&_*]:text-[13px]" />
               </label>
             ))}
             {!shown.length && <p className="p-4 text-center text-sm text-muted-foreground">{t('accounts.empty.noMatch')}</p>}

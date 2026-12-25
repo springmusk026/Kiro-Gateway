@@ -8,12 +8,15 @@ import { qk } from '@/lib/queries'
 import { accountApi, invalidateAccounts, useUpdateAccount } from '@/lib/queries.accounts'
 import type { Account } from '@/lib/types'
 import { credentialsFromFull, displayName, errMsg, usePrivacyMode } from './lib'
+import { clearRefreshFailure, recordRefreshFailure } from './refresh-failures'
 
 export type DetailTab = 'overview' | 'settings' | 'models'
+/** `section` scrolls to a part of the tab and puts the focus on its control. */
+export type OpenDetail = (id: string, tab?: DetailTab, section?: 'overages') => void
 
 interface Ctx {
   busy: ReadonlySet<string>
-  openDetail: (id: string, tab?: DetailTab) => void
+  openDetail: OpenDetail
   openTest: (id: string) => void
   refresh: (a: Account) => Promise<void>
   setEnabled: (a: Account, enabled: boolean) => Promise<void>
@@ -38,7 +41,7 @@ export function AccountActionsProvider({
   openTest,
 }: {
   children: ReactNode
-  openDetail: Ctx['openDetail']
+  openDetail: OpenDetail
   openTest: Ctx['openTest']
 }) {
   const { t } = useI18n()
@@ -68,9 +71,11 @@ export function AccountActionsProvider({
       withBusy(a.id, async () => {
         try {
           const r = await accountApi.refresh(a.id)
+          clearRefreshFailure(a.id)
           if (r.message) toast.warning(t('accounts.toast.refreshSuspended', { name: name(a) }))
           else toast.success(t('accounts.toast.refreshed', { name: name(a) }))
         } catch (e) {
+          recordRefreshFailure(a.id, { error: errMsg(e), lastRefresh: a.lastRefresh })
           toast.error(t('accounts.toast.refreshFailed', { error: errMsg(e) }))
         } finally {
           await invalidateAccounts(qc)
@@ -158,7 +163,7 @@ export function AccountActionsProvider({
               /* fall back below */
             }
           }
-          if (!done) await copyToClipboard(await textPromise)
+          if (!done && !(await copyToClipboard(await textPromise))) throw new Error(t('common.copyFailed'))
           toast.success(t('accounts.toast.credentialsCopied'), { description: t('accounts.toast.credentialsCopiedHint') })
         } catch (e) {
           toast.error(errMsg(e))

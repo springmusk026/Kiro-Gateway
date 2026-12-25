@@ -5,6 +5,9 @@ import { useI18n } from '@/lib/i18n'
 import { useAlerts, type CostAlert } from '@/lib/queries.cost'
 import { cn } from '@/lib/utils'
 
+/** Alert texts are written for chat ("Kiro Gateway: daily credit budget at 84%"). */
+const sentence = (text: string) => text.replace(/^Kiro Gateway: /, '').replace(/^./, (c) => c.toUpperCase())
+
 /** One line per alert: level icon plus the alert text. */
 export function CostAlertList({ alerts, className }: { alerts: CostAlert[]; className?: string }) {
   return (
@@ -16,7 +19,7 @@ export function CostAlertList({ alerts, className }: { alerts: CostAlert[]; clas
           ) : (
             <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning" aria-label="warning" />
           )}
-          <span className="min-w-0">{a.text.replace(/^Kiro Gateway: /, '')}</span>
+          <span className="min-w-0">{sentence(a.text)}</span>
         </li>
       ))}
     </ul>

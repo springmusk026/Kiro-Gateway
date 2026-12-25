@@ -30,7 +30,6 @@ export const en = {
 
   'app.name': 'Kiro Gateway',
   'app.tagline': 'Admin console',
-  'app.title': 'Kiro Gateway Console',
 
   'nav.workspace': 'Workspace',
   'nav.developers': 'Developers',
@@ -52,14 +51,13 @@ export const en = {
 
   'common.save': 'Save',
   'common.saving': 'Saving…',
-  'common.saved': 'Saved',
   'common.cancel': 'Cancel',
   'common.confirm': 'Confirm',
   'common.delete': 'Delete',
   'common.edit': 'Edit',
-  'common.add': 'Add',
   'common.close': 'Close',
   'common.copy': 'Copy',
+  'common.copyFailed': 'Could not copy. Select the text and copy it yourself.',
   'common.copied': 'Copied to clipboard',
   'common.refresh': 'Refresh',
   'common.retry': 'Retry',
@@ -81,10 +79,8 @@ export const en = {
   'common.themeSystem': 'System',
   'common.language': 'Language',
   'common.optional': 'optional',
-  'common.unknown': 'Unknown',
   'common.never': 'Never',
   'common.actions': 'Actions',
-  'common.details': 'Details',
   'common.back': 'Back',
   'pager.range': '{from}–{to} of {total}',
   'pager.rangeOpen': '{from}–{to}',
@@ -97,7 +93,6 @@ export const en = {
   'pager.prev': 'Previous page',
   'pager.next': 'Next page',
   'pager.last': 'Last page',
-  'common.next': 'Continue',
   'common.done': 'Done',
 
   'cmd.placeholder': 'Jump to a page or run an action…',

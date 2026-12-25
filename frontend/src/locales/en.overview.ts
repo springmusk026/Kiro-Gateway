@@ -18,14 +18,8 @@ export const overviewEn = {
   'overview.openTitle': 'Your API is reachable without a key',
   'overview.openText': 'Key verification is off and the server listens on a public address, so anyone who can reach it can use your Kiro accounts.',
   'overview.openAction': 'Require API keys',
-  'overview.requests': 'Requests',
   'overview.successRate': 'Success rate',
   'overview.tokens': 'Tokens',
-  'overview.accounts': 'Accounts available',
-  'overview.failed': '{n} failed',
-  'overview.credits': '{n} credits used',
-  'overview.ofTotal': 'of {n} in the pool',
-  'overview.uptime': 'Up {d}',
   'overview.traffic': 'Traffic',
   'overview.trafficHint': 'Requests per minute over the last hour',
   'overview.success': 'Succeeded',
@@ -41,7 +35,6 @@ export const overviewEn = {
   'overview.quickStart': 'Connect Claude Code',
   'overview.quickStartHint': 'Point Claude Code at this gateway with two environment variables.',
   'overview.openPlayground': 'Try the Playground',
-  'overview.latency': 'avg {ms}',
 
   // Database history (PostgreSQL)
   'overview.u.range': 'Time range',

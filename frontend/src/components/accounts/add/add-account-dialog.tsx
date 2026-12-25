@@ -16,6 +16,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { useI18n } from '@/lib/i18n'
 import type { NewAccountRef } from '@/lib/types'
 import type { MessageKey } from '@/locales/en'
+import { useReturnFocus } from '@/hooks/use-return-focus'
 import { BuilderIdFlow } from './builder-id'
 import { CredentialsFlow } from './credentials'
 import { IamFlow } from './iam'
@@ -27,16 +28,71 @@ import type { FlowProps } from './shared'
 
 type Method = 'builderid' | 'iam' | 'microsoft' | 'sso' | 'local' | 'credentials' | 'social' | 'apikey'
 
-const METHODS: { id: Method; icon: LucideIcon; title: MessageKey; desc: MessageKey; tag?: MessageKey; Flow: ComponentType<FlowProps> }[] = [
-  { id: 'builderid', icon: UserRound, title: 'accounts.method.builderid', desc: 'accounts.method.builderidDesc', tag: 'accounts.method.recommended', Flow: BuilderIdFlow },
-  { id: 'iam', icon: Building2, title: 'accounts.method.iam', desc: 'accounts.method.iamDesc', Flow: IamFlow },
-  { id: 'microsoft', icon: ShieldCheck, title: 'accounts.method.microsoft', desc: 'accounts.method.microsoftDesc', Flow: MicrosoftFlow },
-  { id: 'sso', icon: KeySquare, title: 'accounts.method.sso', desc: 'accounts.method.ssoDesc', tag: 'accounts.method.bulk', Flow: SsoTokenFlow },
-  { id: 'local', icon: FolderOpen, title: 'accounts.method.local', desc: 'accounts.method.localDesc', Flow: LocalCacheFlow },
-  { id: 'credentials', icon: FileJson, title: 'accounts.method.credentials', desc: 'accounts.method.credentialsDesc', tag: 'accounts.method.bulk', Flow: CredentialsFlow },
-  { id: 'social', icon: Cookie, title: 'accounts.method.social', desc: 'accounts.method.socialDesc', Flow: SocialTokenFlow },
-  { id: 'apikey', icon: KeyRound, title: 'accounts.method.apikey', desc: 'accounts.method.apikeyDesc', Flow: ApiKeyFlow },
+interface MethodDef {
+  id: Method
+  icon: LucideIcon
+  title: MessageKey
+  /** What it is, and when to pick it. */
+  desc: MessageKey
+  tag?: MessageKey
+  Flow: ComponentType<FlowProps>
+}
+
+const GROUPS: { title: MessageKey; methods: MethodDef[] }[] = [
+  {
+    title: 'accounts.method.groupSignIn',
+    methods: [
+      { id: 'builderid', icon: UserRound, title: 'accounts.method.builderid', desc: 'accounts.method.builderidDesc', tag: 'accounts.method.recommended', Flow: BuilderIdFlow },
+      { id: 'iam', icon: Building2, title: 'accounts.method.iam', desc: 'accounts.method.iamDesc', Flow: IamFlow },
+      { id: 'microsoft', icon: ShieldCheck, title: 'accounts.method.microsoft', desc: 'accounts.method.microsoftDesc', Flow: MicrosoftFlow },
+    ],
+  },
+  {
+    title: 'accounts.method.groupImport',
+    methods: [
+      { id: 'apikey', icon: KeyRound, title: 'accounts.method.apikey', desc: 'accounts.method.apikeyDesc', Flow: ApiKeyFlow },
+      { id: 'local', icon: FolderOpen, title: 'accounts.method.local', desc: 'accounts.method.localDesc', Flow: LocalCacheFlow },
+      { id: 'social', icon: Cookie, title: 'accounts.method.social', desc: 'accounts.method.socialDesc', Flow: SocialTokenFlow },
+      { id: 'credentials', icon: FileJson, title: 'accounts.method.credentials', desc: 'accounts.method.credentialsDesc', tag: 'accounts.method.bulk', Flow: CredentialsFlow },
+      { id: 'sso', icon: KeySquare, title: 'accounts.method.sso', desc: 'accounts.method.ssoDesc', tag: 'accounts.method.bulk', Flow: SsoTokenFlow },
+    ],
+  },
 ]
+const METHODS = GROUPS.flatMap((g) => g.methods)
+
+function MethodPicker({ onPick }: { onPick: (m: Method) => void }) {
+  const { t } = useI18n()
+  return (
+    <div className="space-y-7">
+      {GROUPS.map((g) => (
+        <section key={g.title}>
+          <h3 className="pb-2.5 font-sans text-[13px] font-normal tracking-normal text-muted-foreground">{t(g.title)}</h3>
+          <ul className="divide-y divide-border border-y border-border">
+            {g.methods.map((m) => (
+              <li key={m.id}>
+                <button
+                  type="button"
+                  onClick={() => onPick(m.id)}
+                  className="group -mx-3 flex w-[calc(100%+1.5rem)] cursor-pointer items-center gap-4 rounded-xl px-3 py-3 text-left transition-colors hover:bg-tile focus-visible:-outline-offset-2"
+                >
+                  <m.icon aria-hidden className="size-5 shrink-0" strokeWidth={1.6} />
+                  <span className="min-w-0 flex-1">
+                    <span className="flex flex-wrap items-center gap-x-2 text-sm font-medium">
+                      {t(m.title)}
+                      {m.tag && <span className="text-xs font-normal text-primary">{t(m.tag)}</span>}
+                    </span>
+                    <span className="mt-0.5 block text-[13px] leading-snug text-muted-foreground">{t(m.desc)}</span>
+                  </span>
+                  <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground transition-colors group-hover:text-foreground" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+    </div>
+  )
+}
 
 export function AddAccountDialog({
   open,
@@ -49,6 +105,7 @@ export function AddAccountDialog({
 }) {
   const { t } = useI18n()
   const [method, setMethod] = useState<Method | null>(null)
+  const returnFocus = useReturnFocus(open)
   const current = METHODS.find((m) => m.id === method)
 
   const close = () => {
@@ -78,48 +135,16 @@ export function AddAccountDialog({
         else onOpenChange(true)
       }}
     >
-      <DialogContent className="max-h-[92svh] overflow-y-auto sm:max-w-2xl" onInteractOutside={(e) => method && e.preventDefault()}>
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            {current && (
-              <span className="grid size-7 place-items-center rounded-lg bg-accent text-accent-foreground">
-                <current.icon className="size-4" />
-              </span>
-            )}
-            {current ? t(current.title) : t('accounts.add.title')}
-          </DialogTitle>
+      <DialogContent
+        className="max-h-[92svh] grid-cols-1 gap-6 overflow-y-auto sm:max-w-xl sm:p-7"
+        onInteractOutside={(e) => method && e.preventDefault()}
+        onCloseAutoFocus={returnFocus}
+      >
+        <DialogHeader className="pr-8 text-left">
+          <DialogTitle className="text-[22px]">{current ? t(current.title) : t('accounts.add.title')}</DialogTitle>
           <DialogDescription>{current ? t(current.desc) : t('accounts.add.description')}</DialogDescription>
         </DialogHeader>
-        {current ? (
-          <div key={current.id} className="animate-rise">
-            <current.Flow {...props} />
-          </div>
-        ) : (
-          <div className="grid gap-2.5 sm:grid-cols-2 stagger">
-            {METHODS.map((m) => (
-              <button
-                key={m.id}
-                type="button"
-                onClick={() => setMethod(m.id)}
-                className="group flex items-start gap-3 rounded-xl border bg-card p-3.5 text-left transition-all hover:-translate-y-px hover:border-primary/40 hover:shadow-sm focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
-              >
-                <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-accent text-accent-foreground transition-transform group-hover:scale-105">
-                  <m.icon className="size-[18px]" />
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="flex items-center gap-1.5 text-sm font-medium">
-                    {t(m.title)}
-                    {m.tag && (
-                      <span className="rounded bg-primary/10 px-1 py-px text-[10px] font-medium uppercase tracking-wide text-primary">{t(m.tag)}</span>
-                    )}
-                  </span>
-                  <span className="mt-0.5 block text-xs leading-snug text-muted-foreground">{t(m.desc)}</span>
-                </span>
-                <ChevronRight className="mt-2 size-4 shrink-0 text-muted-foreground/50 transition-transform group-hover:translate-x-0.5 group-hover:text-primary" />
-              </button>
-            ))}
-          </div>
-        )}
+        {current ? <current.Flow key={current.id} {...props} /> : <MethodPicker onPick={setMethod} />}
       </DialogContent>
     </Dialog>
   )

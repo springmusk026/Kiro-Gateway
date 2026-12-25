@@ -40,7 +40,7 @@ export function SocialTokenFlow({ onBack, onSuccess }: FlowProps) {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       <HelpSteps
         title={t('accounts.social.howTo')}
         steps={[
@@ -59,8 +59,8 @@ export function SocialTokenFlow({ onBack, onSuccess }: FlowProps) {
         ]}
       />
       <div className="space-y-1.5">
-        <Label>{t('accounts.social.provider')}</Label>
-        <ToggleGroup type="single" variant="outline" value={provider} onValueChange={(v) => v && setProvider(v as 'Google' | 'Github')} className="w-full">
+        <Label id="social-provider">{t('accounts.social.provider')}</Label>
+        <ToggleGroup type="single" aria-labelledby="social-provider" value={provider} onValueChange={(v) => v && setProvider(v as 'Google' | 'Github')} className="w-full">
           <ToggleGroupItem value="Google" className="flex-1">
             Google
           </ToggleGroupItem>
@@ -77,7 +77,7 @@ export function SocialTokenFlow({ onBack, onSuccess }: FlowProps) {
           onChange={(e) => setToken(e.target.value)}
           rows={4}
           spellCheck={false}
-          className="font-mono text-xs"
+          className="font-mono text-[13px]"
           placeholder={t('accounts.social.placeholder')}
         />
       </div>
@@ -126,7 +126,7 @@ export function ApiKeyFlow({ onBack, onSuccess }: FlowProps) {
 
   return (
     <form
-      className="space-y-4"
+      className="space-y-5"
       onSubmit={(e) => {
         e.preventDefault()
         submit()
@@ -138,8 +138,8 @@ export function ApiKeyFlow({ onBack, onSuccess }: FlowProps) {
           id="ak-key"
           value={key}
           onChange={(e) => setKey(e.target.value)}
-          placeholder="ksk_xxxxxxxx  or  ksk_xxxxxxxx|eu-central-1"
-          className="font-mono text-sm"
+          placeholder="ksk_…"
+          className="font-mono text-[13px]"
           autoComplete="off"
           spellCheck={false}
           autoFocus

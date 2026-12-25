@@ -1,286 +1,330 @@
-import { Power } from 'lucide-react'
-import { useEffect, useRef } from 'react'
-import { Button } from '@/components/ui/button'
+import { useEffect, useId, useRef, type ReactNode } from 'react'
 import { Card } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Switch } from '@/components/ui/switch'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { compact, maskEmail, timeAgo } from '@/lib/format'
 import { useI18n } from '@/lib/i18n'
 import type { Account } from '@/lib/types'
 import { cn } from '@/lib/utils'
 import { AccountMenu } from './account-menu'
-import { AuthBadge, HealthDot, PlanBadge, StatusBadges, TrialBadge, UsageCell } from './account-bits'
+import { AccountStatus, CreditsLeft, FixButton, useAccountFacts, useAccountState } from './account-bits'
 import { useAccountActions } from './actions'
-import { isApiKeyAccount, isBanned, usePrivacyMode } from './lib'
+import { ERROR_SHARE, isBanned, usePrivacyMode, type PoolAccount } from './lib'
+
+type OnSelect = (id: string, on: boolean) => void
 
 interface ListProps {
-  accounts: Account[]
+  accounts: PoolAccount[]
   selected: ReadonlySet<string>
-  onSelect: (id: string, on: boolean) => void
+  onSelect: OnSelect
   onSelectAll: (on: boolean) => void
   highlight: ReadonlySet<string>
+  /** Table footer (pagination), inside the same card. */
+  footer?: ReactNode
 }
 
-function Identity({ account: a }: { account: Account }) {
-  const { t } = useI18n()
+/** Name over plan, sign-in type, region and email. The name opens the details. */
+function Identity({ account: a, describedBy }: { account: Account; describedBy?: string }) {
   const [privacy] = usePrivacyMode()
   const act = useAccountActions()
-  const email = a.email ? (privacy && a.email.includes('@') ? maskEmail(a.email) : a.email) : ''
+  const facts = useAccountFacts(a)
+  const email = a.nickname && a.email ? (privacy && a.email.includes('@') ? maskEmail(a.email) : a.email) : ''
+  const line = email ? `${facts} · ${email}` : facts
   return (
-    <div className="flex min-w-0 items-center gap-2.5">
-      <HealthDot account={a} />
-      <div className="min-w-0">
-        <p className="truncate font-medium leading-tight">{act.name(a)}</p>
-        <p className="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
-          {a.nickname && email && <span className="truncate">{email}</span>}
-          {a.nickname && email && <span className="opacity-50">·</span>}
-          <span className="shrink-0 font-mono text-[11px]">{a.region || 'us-east-1'}</span>
-          {a.weight >= 2 && (
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <span className="shrink-0 rounded bg-accent px-1 font-mono text-[10px] text-accent-foreground">
-                  W{a.weight}
-                </span>
-              </TooltipTrigger>
-              <TooltipContent>{t('accounts.weightTip', { n: a.weight })}</TooltipContent>
-            </Tooltip>
-          )}
-        </p>
-      </div>
+    <div className="min-w-0">
+      <button
+        type="button"
+        onClick={(e) => {
+          e.stopPropagation()
+          act.openDetail(a.id)
+        }}
+        aria-describedby={describedBy}
+        className="block max-w-full truncate rounded-sm text-left text-sm font-medium"
+      >
+        {act.name(a)}
+      </button>
+      <p className="mt-0.5 truncate text-xs text-muted-foreground" title={line}>
+        {line}
+      </p>
     </div>
   )
 }
 
-function EnabledControl({ account: a }: { account: Account }) {
+function EnabledSwitch({ account: a }: { account: Account }) {
   const { t } = useI18n()
   const act = useAccountActions()
-  if (isBanned(a)) {
-    return (
-      <Button
-        size="xs"
-        variant="outline"
-        onClick={(e) => {
-          e.stopPropagation()
-          act.reenable(a)
-        }}
-        disabled={act.busy.has(a.id)}
-      >
-        <Power /> {t('accounts.action.reenable')}
-      </Button>
-    )
-  }
+  if (isBanned(a)) return null
   return (
     <Switch
       checked={a.enabled}
       disabled={act.busy.has(a.id)}
       onClick={(e) => e.stopPropagation()}
       onCheckedChange={(v) => act.setEnabled(a, v)}
-      aria-label={a.enabled ? t('common.disable') : t('common.enable')}
+      aria-label={t('accounts.toggle', { name: act.name(a) })}
+      // A 20px switch with a 36px target.
+      className="relative before:absolute before:-inset-2 before:content-['']"
     />
   )
 }
 
-function Activity({ account: a, withLastUsed }: { account: Account; withLastUsed?: boolean }) {
+function useLastUsed(a: Account) {
   const { t, lang } = useI18n()
+  return a.lastUsed ? timeAgo(a.lastUsed, lang) : t('accounts.neverUsed')
+}
+
+/** Requests and errors. `errorsOnly` keeps just an error count that is high enough to act on. */
+function Traffic({ account: a, errorsOnly }: { account: Account; errorsOnly?: boolean }) {
+  const { t } = useI18n()
+  const high = a.requestCount > 0 && a.errorCount / a.requestCount >= ERROR_SHARE
+  const errors = <span className={cn('tabular', high && 'font-medium text-destructive')}>{t('accounts.row.errors', { n: compact(a.errorCount) })}</span>
+  if (errorsOnly) return high && <> · {errors}</>
   return (
-    <div className="space-y-0.5 text-xs tabular">
-      <p>
-        <span className="font-medium">{compact(a.requestCount)}</span>{' '}
-        <span className="text-muted-foreground">{t('accounts.col.req')}</span>
-        {a.errorCount > 0 && (
-          <span className="ml-1.5 text-destructive">
-            {compact(a.errorCount)} {t('accounts.col.err')}
-          </span>
-        )}
-      </p>
-      <p className="text-muted-foreground">
-        {compact(a.totalTokens)} {t('accounts.col.tok')} · {a.totalCredits.toFixed(1)} {t('accounts.col.cr')}
-      </p>
-      {withLastUsed && (
-        <p className="text-muted-foreground">
-          {a.lastUsed ? t('accounts.lastUsed', { when: timeAgo(a.lastUsed, lang) }) : t('accounts.neverUsed')}
-        </p>
-      )}
-    </div>
+    <span className="tabular">
+      {t('accounts.row.requests', { n: compact(a.requestCount) })}
+      {a.errorCount > 0 && <> · {errors}</>}
+    </span>
   )
 }
 
-function TokenCell({ account: a }: { account: Account }) {
-  const { t, lang } = useI18n()
-  const expired = a.expiresAt > 0 && a.expiresAt < Date.now() / 1000
-  return (
-    <div className="space-y-0.5 text-xs">
-      <p className={cn(expired && 'text-warning')}>
-        {isApiKeyAccount(a) ? t('accounts.token.noExpiry') : a.expiresAt ? timeAgo(a.expiresAt, lang) : '–'}
-      </p>
-      <p className="text-muted-foreground">
-        {a.lastUsed ? t('accounts.lastUsed', { when: timeAgo(a.lastUsed, lang) }) : t('accounts.neverUsed')}
-      </p>
-    </div>
-  )
-}
-
-function TokenLine({ account: a }: { account: Account }) {
-  const { t, lang } = useI18n()
-  // Expired tokens already get a badge (with the time in its tooltip).
-  if (isApiKeyAccount(a) || !a.expiresAt || a.expiresAt < Date.now() / 1000 || isBanned(a)) return null
-  return <p className="mt-1 text-[11px] text-muted-foreground">{t('accounts.token.expires', { when: timeAgo(a.expiresAt, lang) })}</p>
-}
-
-function useScrollToHighlight(highlight: ReadonlySet<string>) {
+/** Scrolls the first highlighted row into view. */
+function useHighlight(accounts: Account[], highlight: ReadonlySet<string>) {
   const ref = useRef<HTMLElement | null>(null)
   useEffect(() => {
     if (highlight.size) ref.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
   }, [highlight])
-  return ref
+  const first = accounts.find((a) => highlight.has(a.id))?.id
+  return (id: string) => (id === first ? (el: HTMLElement | null) => void (ref.current = el) : undefined)
 }
 
-export function AccountsTable({ accounts, selected, onSelect, onSelectAll, highlight }: ListProps) {
+function rowTone(problem: boolean, tone: string, highlighted: boolean) {
+  if (highlighted) return 'bg-accent hover:bg-accent'
+  if (!problem) return ''
+  return tone === 'warning' ? 'bg-warning-soft/60 hover:bg-warning-soft' : 'bg-destructive-soft/60 hover:bg-destructive-soft'
+}
+
+function SelectBox({ account: a, checked, quiet, onSelect }: { account: Account; checked: boolean; quiet: boolean; onSelect: OnSelect }) {
   const { t } = useI18n()
   const act = useAccountActions()
-  const hlRef = useScrollToHighlight(highlight)
-  const selCount = accounts.filter((a) => selected.has(a.id)).length
-  const allState = selCount === 0 ? false : selCount === accounts.length ? true : 'indeterminate'
-  let hlAssigned = false
   return (
-    <Card className="hidden gap-0 overflow-hidden p-0 lg:block">
-      <Table>
+    <Checkbox
+      checked={checked}
+      onCheckedChange={(v) => onSelect(a.id, v === true)}
+      aria-label={t('accounts.selectOne', { name: act.name(a) })}
+      className={cn(
+        "relative bg-card transition-opacity before:absolute before:-inset-2 before:content-['']",
+        quiet && !checked && 'opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100',
+      )}
+    />
+  )
+}
+
+function TableRowFor({
+  account: a,
+  selected,
+  quiet,
+  highlighted,
+  rowRef,
+  onSelect,
+}: {
+  account: PoolAccount
+  selected: boolean
+  quiet: boolean
+  highlighted: boolean
+  rowRef?: (el: HTMLElement | null) => void
+  onSelect: OnSelect
+}) {
+  const act = useAccountActions()
+  const s = useAccountState(a)
+  const lastUsed = useLastUsed(a)
+  const off = !a.enabled && !isBanned(a)
+  const reasonId = useId()
+  return (
+    <TableRow
+      ref={rowRef}
+      data-state={selected ? 'selected' : undefined}
+      onClick={() => act.openDetail(a.id)}
+      className={cn('group/row h-16 cursor-pointer data-[state=selected]:bg-accent', rowTone(s.problem, s.tone, highlighted), act.busy.has(a.id) && 'animate-pulse')}
+    >
+      <TableCell className="pl-5" onClick={(e) => e.stopPropagation()}>
+        <SelectBox account={a} checked={selected} quiet={quiet} onSelect={onSelect} />
+      </TableCell>
+      <TableCell className={cn('pr-4', off && 'text-muted-foreground')}>
+        <Identity account={a} describedBy={s.reason ? reasonId : undefined} />
+      </TableCell>
+      <TableCell className="pr-6">
+        <div className="flex items-center gap-3">
+          <AccountStatus account={a} />
+          {s.problem && <FixButton account={a} compact />}
+        </div>
+        {s.reason && (
+          <p id={reasonId} title={s.reason} className="mt-0.5 truncate pl-4 text-xs text-muted-foreground">
+            {s.reason}
+          </p>
+        )}
+      </TableCell>
+      <TableCell className={cn('pr-4', off && 'text-muted-foreground')}>
+        <CreditsLeft account={a} />
+      </TableCell>
+      <TableCell className={cn(off && 'text-muted-foreground')}>
+        <span className="block text-sm">{lastUsed}</span>
+        <span className="mt-0.5 block truncate text-xs text-muted-foreground">
+          <Traffic account={a} />
+        </span>
+      </TableCell>
+      <TableCell className="pr-3" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center justify-end gap-2.5">
+          <EnabledSwitch account={a} />
+          <AccountMenu account={a} />
+        </div>
+      </TableCell>
+    </TableRow>
+  )
+}
+
+/** The list on wide screens. */
+export function AccountsTable({ accounts, selected, onSelect, onSelectAll, highlight, footer }: ListProps) {
+  const { t } = useI18n()
+  const refFor = useHighlight(accounts, highlight)
+  const count = accounts.filter((a) => selected.has(a.id)).length
+  const allState = count === 0 ? false : count === accounts.length ? true : 'indeterminate'
+  const head = 'text-xs font-normal text-muted-foreground'
+  return (
+    <Card className="hidden gap-0 overflow-hidden p-0 xl:block">
+      <Table className="table-fixed">
         <TableHeader>
-          <TableRow className="bg-muted/40 hover:bg-muted/40">
-            <TableHead className="w-10 pl-4">
-              <Checkbox
-                checked={allState}
-                onCheckedChange={(v) => onSelectAll(v === true)}
-                aria-label={t('accounts.selectAll')}
-              />
+          <TableRow className="hover:bg-transparent">
+            <TableHead className="w-12 pl-5">
+              <Checkbox checked={allState} onCheckedChange={(v) => onSelectAll(v === true)} aria-label={t('accounts.selectAll')} />
             </TableHead>
-            <TableHead>{t('accounts.col.account')}</TableHead>
-            <TableHead>{t('accounts.col.status')}</TableHead>
-            <TableHead>{t('accounts.col.plan')}</TableHead>
-            <TableHead className="w-44">{t('accounts.col.usage')}</TableHead>
-            <TableHead>{t('accounts.col.activity')}</TableHead>
-            <TableHead className="w-28 pr-3 text-right">{t('accounts.col.enabled')}</TableHead>
+            <TableHead className={head}>{t('accounts.col.account')}</TableHead>
+            <TableHead className={cn(head, 'w-[27.5%]')}>{t('accounts.col.status')}</TableHead>
+            <TableHead className={cn(head, 'w-[14.5%]')}>{t('accounts.col.credits')}</TableHead>
+            <TableHead className={cn(head, 'w-[17%]')}>{t('accounts.col.lastUsed')}</TableHead>
+            <TableHead className={cn(head, 'w-24 pr-5 text-right')}>{t('accounts.col.enabled')}</TableHead>
           </TableRow>
         </TableHeader>
-        <TableBody className="stagger">
-          {accounts.map((a) => {
-            const hl = highlight.has(a.id)
-            const attachRef = hl && !hlAssigned
-            if (attachRef) hlAssigned = true
-            return (
-              <TableRow
-                key={a.id}
-                ref={attachRef ? (el) => void (hlRef.current = el) : undefined}
-                data-state={selected.has(a.id) ? 'selected' : undefined}
-                onClick={() => act.openDetail(a.id)}
-                className={cn(
-                  'cursor-pointer transition-colors',
-                  !a.enabled && 'text-muted-foreground',
-                  act.busy.has(a.id) && 'animate-pulse',
-                  hl && 'bg-primary/8 shadow-[inset_3px_0_0_var(--primary)]',
-                )}
-              >
-                <TableCell className="pl-4" onClick={(e) => e.stopPropagation()}>
-                  <Checkbox
-                    checked={selected.has(a.id)}
-                    onCheckedChange={(v) => onSelect(a.id, v === true)}
-                    aria-label={t('accounts.selectOne', { name: act.name(a) })}
-                  />
-                </TableCell>
-                <TableCell className="max-w-60">
-                  <Identity account={a} />
-                </TableCell>
-                <TableCell>
-                  <StatusBadges account={a} />
-                  <TokenLine account={a} />
-                </TableCell>
-                <TableCell>
-                  <div className="flex flex-col items-start gap-1">
-                    <div className="flex items-center gap-1">
-                      <PlanBadge account={a} />
-                      <TrialBadge account={a} />
-                    </div>
-                    <AuthBadge account={a} />
-                  </div>
-                </TableCell>
-                <TableCell>
-                  <UsageCell account={a} />
-                </TableCell>
-                <TableCell>
-                  <Activity account={a} withLastUsed />
-                </TableCell>
-                <TableCell className="pr-3" onClick={(e) => e.stopPropagation()}>
-                  <div className="flex items-center justify-end gap-1">
-                    <EnabledControl account={a} />
-                    <AccountMenu account={a} />
-                  </div>
-                </TableCell>
-              </TableRow>
-            )
-          })}
+        <TableBody>
+          {accounts.map((a) => (
+            <TableRowFor
+              key={a.id}
+              account={a}
+              selected={selected.has(a.id)}
+              quiet={!selected.size}
+              highlighted={highlight.has(a.id)}
+              rowRef={refFor(a.id)}
+              onSelect={onSelect}
+            />
+          ))}
         </TableBody>
       </Table>
+      {footer}
     </Card>
   )
 }
 
-export function AccountsCards({ accounts, selected, onSelect, highlight }: ListProps) {
+function CompactRow({
+  account: a,
+  selected,
+  highlighted,
+  rowRef,
+  onSelect,
+}: {
+  account: PoolAccount
+  selected: boolean
+  highlighted: boolean
+  rowRef?: (el: HTMLElement | null) => void
+  onSelect: OnSelect
+}) {
   const { t } = useI18n()
   const act = useAccountActions()
-  const hlRef = useScrollToHighlight(highlight)
-  let hlAssigned = false
+  const s = useAccountState(a)
+  const lastUsed = useLastUsed(a)
+  const reasonId = useId()
+  // On a phone the lower lines also run under the controls.
+  const full = 'max-md:-mr-[88px]'
   return (
-    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:hidden stagger">
-      {accounts.map((a) => {
-        const hl = highlight.has(a.id)
-        const attachRef = hl && !hlAssigned
-        if (attachRef) hlAssigned = true
-        return (
-          <Card
+    <li
+      ref={rowRef}
+      onClick={() => act.openDetail(a.id)}
+      className={cn(
+        'flex cursor-pointer items-start gap-3 px-4 py-4 transition-colors hover:bg-tile md:items-center md:py-3',
+        rowTone(s.problem, s.tone, highlighted),
+        selected && 'bg-accent',
+        act.busy.has(a.id) && 'animate-pulse',
+      )}
+    >
+      <span className="pt-0.5 md:pt-0" onClick={(e) => e.stopPropagation()}>
+        <SelectBox account={a} checked={selected} quiet={false} onSelect={onSelect} />
+      </span>
+      <div className="grid min-w-0 flex-1 gap-y-2 md:grid-cols-[minmax(0,1fr)_minmax(0,1.45fr)_7.25rem] md:items-center md:gap-x-5">
+        <Identity account={a} describedBy={s.reason ? reasonId : undefined} />
+
+        <div className={cn('min-w-0 max-md:flex max-md:flex-wrap max-md:items-baseline max-md:gap-x-3', full)}>
+          <div className="flex min-h-6 min-w-0 items-center gap-2.5">
+            <AccountStatus account={a} />
+            {s.problem && <FixButton account={a} compact className="max-md:hidden" />}
+          </div>
+          <p className="truncate text-xs text-muted-foreground">
+            <span className="md:hidden">
+              {a.lastUsed ? t('accounts.row.used', { when: lastUsed }) : lastUsed}
+              <Traffic account={a} errorsOnly />
+            </span>
+            <span className="max-md:hidden">
+              {lastUsed} · <Traffic account={a} />
+            </span>
+          </p>
+        </div>
+
+        <div className={cn('min-w-0', full)}>
+          <div className="md:hidden">
+            <CreditsLeft account={a} inline />
+          </div>
+          <div className="max-md:hidden">
+            <CreditsLeft account={a} />
+          </div>
+        </div>
+
+        {s.reason && !s.problem && (
+          <p id={reasonId} className="sr-only">
+            {s.reason}
+          </p>
+        )}
+        {s.problem && (
+          <div className={cn('flex items-center justify-between gap-3 md:sr-only', full)}>
+            <p id={reasonId} className="line-clamp-2 min-w-0 text-xs text-muted-foreground">
+              {s.reason}
+            </p>
+            <FixButton account={a} className="shrink-0 md:hidden" />
+          </div>
+        )}
+      </div>
+      <div className="flex w-[76px] shrink-0 items-center justify-end gap-1.5 max-md:-mt-1" onClick={(e) => e.stopPropagation()}>
+        <EnabledSwitch account={a} />
+        <AccountMenu account={a} />
+      </div>
+    </li>
+  )
+}
+
+/** The same rows on phones and tablets. */
+export function AccountsRows({ accounts, selected, onSelect, highlight, footer }: Omit<ListProps, 'onSelectAll'>) {
+  const refFor = useHighlight(accounts, highlight)
+  return (
+    <Card className="gap-0 overflow-hidden p-0 xl:hidden">
+      <ul className="divide-y divide-border">
+        {accounts.map((a) => (
+          <CompactRow
             key={a.id}
-            ref={attachRef ? (el: HTMLDivElement | null) => void (hlRef.current = el) : undefined}
-            onClick={() => act.openDetail(a.id)}
-            className={cn(
-              'cursor-pointer gap-3 p-4 transition-shadow hover:shadow-md',
-              selected.has(a.id) && 'ring-2 ring-primary/40',
-              hl && 'ring-2 ring-primary',
-              act.busy.has(a.id) && 'animate-pulse',
-            )}
-          >
-            <div className="flex items-start gap-3">
-              <div onClick={(e) => e.stopPropagation()} className="pt-0.5">
-                <Checkbox
-                  checked={selected.has(a.id)}
-                  onCheckedChange={(v) => onSelect(a.id, v === true)}
-                  aria-label={t('accounts.selectOne', { name: act.name(a) })}
-                />
-              </div>
-              <div className="min-w-0 flex-1">
-                <Identity account={a} />
-              </div>
-              <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
-                <EnabledControl account={a} />
-                <AccountMenu account={a} />
-              </div>
-            </div>
-            <div className="flex flex-wrap items-center gap-1">
-              <StatusBadges account={a} compact />
-              {(a.subscriptionType || a.subscriptionTitle) && <PlanBadge account={a} />}
-              <TrialBadge account={a} />
-              <AuthBadge account={a} />
-            </div>
-            <UsageCell account={a} />
-            <div className="flex items-end justify-between gap-3">
-              <Activity account={a} />
-              <div className="text-right">
-                <TokenCell account={a} />
-              </div>
-            </div>
-          </Card>
-        )
-      })}
-    </div>
+            account={a}
+            selected={selected.has(a.id)}
+            highlighted={highlight.has(a.id)}
+            rowRef={refFor(a.id)}
+            onSelect={onSelect}
+          />
+        ))}
+      </ul>
+      {footer}
+    </Card>
   )
 }

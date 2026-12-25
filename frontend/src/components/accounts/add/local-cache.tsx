@@ -1,5 +1,6 @@
 import { ArrowLeft, Loader2, Upload } from 'lucide-react'
 import { useState } from 'react'
+import { Tile } from '@/components/app/figure'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
@@ -60,27 +61,31 @@ export function LocalCacheFlow({ onBack, onSuccess }: FlowProps) {
   }
 
   return (
-    <div className="space-y-4">
-      <div className="rounded-lg border bg-muted/30 p-3 text-xs text-muted-foreground">
-        <p className="font-medium text-foreground">{t('accounts.local.location')}</p>
-        <p className="mt-1">
-          Windows: <Code>%USERPROFILE%\.aws\sso\cache\</Code>
-        </p>
-        <p className="mt-1">
-          macOS / Linux: <Code>~/.aws/sso/cache/</Code>
-        </p>
-      </div>
+    <div className="space-y-5">
+      <Tile className="p-4 text-[13px] dark:bg-tile-strong">
+        <p className="font-medium">{t('accounts.local.location')}</p>
+        <dl className="mt-2 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-muted-foreground">
+          <dt>Windows</dt>
+          <dd>
+            <Code>%USERPROFILE%\.aws\sso\cache\</Code>
+          </dd>
+          <dt>macOS, Linux</dt>
+          <dd>
+            <Code>~/.aws/sso/cache/</Code>
+          </dd>
+        </dl>
+      </Tile>
       <div className="space-y-1.5">
-        <Label>{t('accounts.local.provider')}</Label>
+        <Label id="local-provider">{t('accounts.local.provider')}</Label>
         <ToggleGroup
           type="single"
-          variant="outline"
+          aria-labelledby="local-provider"
           value={provider}
           onValueChange={(v) => v && setProvider(v as Provider)}
-          className="flex w-full flex-wrap"
+          className="flex w-full"
         >
           {PROVIDERS.map((p) => (
-            <ToggleGroupItem key={p} value={p} className="flex-1 px-3 text-xs">
+            <ToggleGroupItem key={p} value={p} className="flex-1 px-1.5 sm:px-3">
               {t(`accounts.local.provider${p}`)}
             </ToggleGroupItem>
           ))}

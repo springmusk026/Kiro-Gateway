@@ -39,9 +39,9 @@ const (
 	// usageIdleRefreshAge is how stale the figure may be when the account
 	// has not been used for a while: the first request after that refreshes
 	// it, like a session start would.
-	usageIdleRefreshAge   = 12 * time.Hour
-	usageForcedMinGap    = 2 * time.Minute
-	usageRefreshSpacing  = 500 * time.Millisecond
+	usageIdleRefreshAge = 12 * time.Hour
+	usageForcedMinGap   = 2 * time.Minute
+	usageRefreshSpacing = 500 * time.Millisecond
 )
 
 // usageRefreshMinAgeEffective returns the in-use refresh interval, which

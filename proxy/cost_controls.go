@@ -98,6 +98,9 @@ type poolUsage struct {
 func (h *Handler) computePoolUsage() poolUsage {
 	out := poolUsage{Threshold: config.GetUsageRoutingThreshold()}
 	for _, acc := range config.GetEnabledAccounts() {
+		if acc.BanStatus != "" && acc.BanStatus != "ACTIVE" {
+			continue // its credits cannot be spent
+		}
 		out.Accounts++
 		used, limit := pool.AccountUsage(&acc)
 		if limit <= 0 {

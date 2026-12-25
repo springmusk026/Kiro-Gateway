@@ -53,14 +53,14 @@ type responsesTool struct {
 
 // responsesRequest is the wire body for POST /v1/responses.
 type responsesRequest struct {
-	Model        string             `json:"model"`
-	Input        []orderedItem      `json:"input"`
-	Instructions string             `json:"instructions,omitempty"`
-	Tools        []responsesTool    `json:"tools,omitempty"`
-	Stream       bool               `json:"stream"`
-	Origin       string             `json:"origin"`
-	ProfileArn   string             `json:"profileArn,omitempty"`
-	Metadata     responsesMetadata  `json:"metadata,omitempty"`
+	Model        string                 `json:"model"`
+	Input        []orderedItem          `json:"input"`
+	Instructions string                 `json:"instructions,omitempty"`
+	Tools        []responsesTool        `json:"tools,omitempty"`
+	Stream       bool                   `json:"stream"`
+	Origin       string                 `json:"origin"`
+	ProfileArn   string                 `json:"profileArn,omitempty"`
+	Metadata     responsesMetadata      `json:"metadata,omitempty"`
 	Reasoning    map[string]interface{} `json:"reasoning,omitempty"`
 }
 

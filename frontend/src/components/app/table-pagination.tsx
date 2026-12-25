@@ -78,7 +78,7 @@ export function TablePagination({
           <label className="hidden items-center gap-1.5 sm:flex">
             {t('pager.perPage')}
             <Select value={String(pageSize)} onValueChange={(v) => onPageSize(Number(v))}>
-              <SelectTrigger size="sm" className="h-7 w-[72px] text-xs" aria-label={t('pager.perPage')}>
+              <SelectTrigger size="sm" className="h-8 w-[76px] text-xs" aria-label={t('pager.perPage')}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -94,11 +94,11 @@ export function TablePagination({
       </div>
       <nav className="flex items-center gap-1" aria-label={t('pager.nav')}>
         {(known || sequential) && (
-          <Button variant="ghost" size="icon" className="size-7" disabled={page <= 1} onClick={() => onPage(1)} aria-label={t('pager.first')}>
+          <Button variant="ghost" size="icon" className="size-8" disabled={page <= 1} onClick={() => onPage(1)} aria-label={t('pager.first')}>
             <ChevronsLeft className="size-4" />
           </Button>
         )}
-        <Button variant="ghost" size="icon" className="size-7" disabled={page <= 1} onClick={() => onPage(page - 1)} aria-label={t('pager.prev')}>
+        <Button variant="ghost" size="icon" className="size-8" disabled={page <= 1} onClick={() => onPage(page - 1)} aria-label={t('pager.prev')}>
           <ChevronLeft className="size-4" />
         </Button>
         {jump ? (
@@ -113,7 +113,7 @@ export function TablePagination({
                   key={p}
                   variant={p === page ? 'secondary' : 'ghost'}
                   size="sm"
-                  className="h-7 min-w-7 px-2 text-xs tabular"
+                  className="h-8 min-w-8 px-2 text-xs tabular"
                   aria-current={p === page ? 'page' : undefined}
                   onClick={() => onPage(p)}
                 >
@@ -126,11 +126,11 @@ export function TablePagination({
           <span className="px-2 tabular">{t('pager.page', { n: page })}</span>
         )}
         {jump && <span className="px-2 tabular sm:hidden">{t('pager.pageOf', { n: page, total: pageCount })}</span>}
-        <Button variant="ghost" size="icon" className="size-7" disabled={!canNext} onClick={() => onPage(page + 1)} aria-label={t('pager.next')}>
+        <Button variant="ghost" size="icon" className="size-8" disabled={!canNext} onClick={() => onPage(page + 1)} aria-label={t('pager.next')}>
           <ChevronRight className="size-4" />
         </Button>
         {jump && (
-          <Button variant="ghost" size="icon" className="size-7" disabled={page >= pageCount} onClick={() => onPage(pageCount)} aria-label={t('pager.last')}>
+          <Button variant="ghost" size="icon" className="size-8" disabled={page >= pageCount} onClick={() => onPage(pageCount)} aria-label={t('pager.last')}>
             <ChevronsRight className="size-4" />
           </Button>
         )}

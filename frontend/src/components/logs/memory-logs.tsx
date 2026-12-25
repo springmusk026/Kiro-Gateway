@@ -1,48 +1,28 @@
-import { ChevronRight, Database, Eye, EyeOff, Filter, Loader2, RefreshCw, ScrollText, Search, Trash2, X } from 'lucide-react'
-import { TablePagination } from '@/components/app/table-pagination'
-import { usePagination } from '@/hooks/use-pagination'
-import { Link } from '@tanstack/react-router'
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
-import { toast } from 'sonner'
-import { useConfirm } from '@/components/app/confirm'
-import { CopyButton } from '@/components/app/copy-button'
+import { Filter, ScrollText } from 'lucide-react'
+import { useMemo, useRef, useState } from 'react'
 import { EmptyState } from '@/components/app/empty-state'
+import { Tile } from '@/components/app/figure'
 import { PageHeader } from '@/components/app/page-header'
+import { TablePagination } from '@/components/app/table-pagination'
+import { TextLink } from '@/components/app/text-link'
+import { usePrivacyMode } from '@/components/accounts/lib'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { Skeleton } from '@/components/ui/skeleton'
-import { Switch } from '@/components/ui/switch'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { compact, maskEmail, timeAgo } from '@/lib/format'
+import { Sheet } from '@/components/ui/sheet'
+import { usePagination } from '@/hooks/use-pagination'
 import { useI18n } from '@/lib/i18n'
-import { useAccountLookup, useClearLogs, useLogsLive } from '@/lib/queries.settings'
+import { qk } from '@/lib/queries'
+import { useLogsLive } from '@/lib/queries.settings'
 import type { RequestLog } from '@/lib/types'
-import { cn } from '@/lib/utils'
-import { ENDPOINT_LABEL, ERROR_TYPES, EndpointChip, ErrorTypeBadge, StatusBadge } from './log-meta'
-import { SummaryStrip } from './summary-strip'
+import { DetailBar, DetailLead, DetailSheetContent, ErrorNote, Facts } from './detail-bits'
+import { useFresh, useLive, useRecordLabels } from './hooks'
+import { ENDPOINT_LABEL, ERROR_TYPES } from './log-meta'
+import { RequestTable, RowsSkeleton } from './request-table'
+import { SummaryLine, type LogTotals } from './summary-line'
+import { FilterChips, FilterPill, focusSearch, isSet, LiveToggle, LogPageActions, RefreshAction, Toolbar, type FilterDef } from './toolbar'
 
 type Keyed = RequestLog & { key: string }
-const LIVE_KEY = 'kiro_logs_live'
-const PRIVACY_KEY = 'privacyMode'
-
-function readBool(key: string, def: boolean) {
-  try {
-    const v = localStorage.getItem(key)
-    return v == null ? def : v === 'true'
-  } catch {
-    return def
-  }
-}
-function writeBool(key: string, v: boolean) {
-  try {
-    localStorage.setItem(key, String(v))
-  } catch {
-    /* storage unavailable */
-  }
-}
+const NO_FILTERS = { status: 'all', endpoint: 'all', errorType: 'all' }
 
 /** Logs have no id; derive a stable key, counting duplicates from the oldest end. */
 function withKeys(logs: RequestLog[]): Keyed[] {
@@ -58,424 +38,179 @@ function withKeys(logs: RequestLog[]): Keyed[] {
   return out
 }
 
-const fmtMs = (ms: number) => (ms >= 10_000 ? `${(ms / 1000).toFixed(1)}s` : ms >= 1000 ? `${(ms / 1000).toFixed(2)}s` : `${Math.round(ms)}ms`)
-
-function exactTime(unix: number, lang: string) {
-  return new Date(unix * 1000).toLocaleString(lang, {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-  })
+function totalsOf(logs: RequestLog[]): LogTotals {
+  const timed = logs.filter((l) => l.status === 'success' && l.duration > 0)
+  return {
+    requests: logs.length,
+    successes: logs.filter((l) => l.status === 'success').length,
+    errors: logs.filter((l) => l.status === 'error').length,
+    latency: timed.length ? timed.reduce((s, l) => s + l.duration, 0) / timed.length : 0,
+    tokens: logs.reduce((s, l) => s + (l.tokens || 0), 0),
+    credits: logs.reduce((s, l) => s + (l.credits || 0), 0),
+  }
 }
 
+/** Logs page without a database: the most recent requests, kept in memory. */
 export function MemoryLogs() {
-  const { t, lang } = useI18n()
-  const confirm = useConfirm()
-  const [live, setLiveState] = useState(() => (typeof window === 'undefined' ? true : readBool(LIVE_KEY, true)))
-  const [privacy, setPrivacyState] = useState(() => (typeof window === 'undefined' ? true : readBool(PRIVACY_KEY, true)))
+  const { t } = useI18n()
+  const [privacy] = usePrivacyMode()
+  const labels = useRecordLabels(privacy)
+  const [live, setLive] = useLive()
   const logs = useLogsLive(live ? 5_000 : false)
-  const accounts = useAccountLookup()
-  const clear = useClearLogs()
-  const [status, setStatus] = useState('all')
-  const [endpoint, setEndpoint] = useState('all')
-  const [errType, setErrType] = useState('all')
+  const [values, setValues] = useState(NO_FILTERS)
   const [search, setSearch] = useState('')
-  const [expanded, setExpanded] = useState<string | null>(null)
-  const [fresh, setFresh] = useState<Set<string>>(new Set())
-  const known = useRef<Set<string> | null>(null)
-  const [, tick] = useState(0)
-
-  const setLive = (v: boolean) => {
-    setLiveState(v)
-    writeBool(LIVE_KEY, v)
-  }
-  const setPrivacy = (v: boolean) => {
-    setPrivacyState(v)
-    writeBool(PRIVACY_KEY, v)
-  }
-
-  // Re-render relative times every 15s.
-  useEffect(() => {
-    const id = setInterval(() => tick((n) => n + 1), 15_000)
-    return () => clearInterval(id)
-  }, [])
+  const [selected, setSelected] = useState<Keyed | null>(null)
+  const searchRef = useRef<HTMLInputElement>(null)
 
   const rows = useMemo(() => withKeys(logs.data ?? []), [logs.data])
-
-  // Highlight rows that arrived since the previous fetch.
-  useEffect(() => {
-    if (!logs.data) return
-    const keys = new Set(rows.map((r) => r.key))
-    if (known.current) {
-      const added = rows.filter((r) => !known.current!.has(r.key)).map((r) => r.key)
-      if (added.length) {
-        setFresh(new Set(added))
-        const id = setTimeout(() => setFresh(new Set()), 2600)
-        known.current = keys
-        return () => clearTimeout(id)
-      }
-    }
-    known.current = keys
-  }, [rows, logs.data])
-
-  const accountLabel = (id: string) => {
-    if (!id) return '–'
-    const email = accounts.data?.[id]
-    if (email) return privacy ? maskEmail(email) : email
-    return id.slice(0, 8)
-  }
-
-  const endpoints = useMemo(() => Array.from(new Set(rows.map((r) => r.endpoint).filter(Boolean))).sort(), [rows])
+  const keys = useMemo(() => (logs.data ? rows.map((r) => r.key) : undefined), [logs.data, rows])
+  const fresh = useFresh(keys, 'memory')
 
   const filtered = useMemo(() => {
     const s = search.trim().toLowerCase()
     return rows.filter((r) => {
-      if (status !== 'all' && r.status !== status) return false
-      if (endpoint !== 'all' && r.endpoint !== endpoint) return false
-      if (errType !== 'all' && (r.errorType || (r.status === 'error' ? 'unknown' : '')) !== errType) return false
-      if (s) {
-        const email = accounts.data?.[r.accountId] ?? ''
-        const hay = `${r.model} ${r.accountId} ${email} ${r.error}`.toLowerCase()
-        if (!hay.includes(s)) return false
-      }
-      return true
+      if (isSet(values.status) && r.status !== values.status) return false
+      if (isSet(values.endpoint) && r.endpoint !== values.endpoint) return false
+      if (isSet(values.errorType) && (r.errorType || (r.status === 'error' ? 'unknown' : '')) !== values.errorType) return false
+      return !s || `${r.model} ${r.accountId} ${labels.accounts[r.accountId] ?? ''} ${r.error}`.toLowerCase().includes(s)
     })
-  }, [rows, status, endpoint, errType, search, accounts.data])
+  }, [rows, values, search, labels.accounts])
+  const pg = usePagination(filtered, { storageKey: 'memory-logs', pageSize: 50, resetKey: JSON.stringify([values, search]) })
 
-  const pg = usePagination(filtered, { storageKey: 'memory-logs', pageSize: 50, resetKey: `${status}|${endpoint}|${errType}|${search}` })
-
-  const filtersActive = status !== 'all' || endpoint !== 'all' || errType !== 'all' || search.trim() !== ''
-  const resetFilters = () => {
-    setStatus('all')
-    setEndpoint('all')
-    setErrType('all')
+  const reset = () => {
+    setValues(NO_FILTERS)
     setSearch('')
+    focusSearch(searchRef)
   }
-
-  const onClear = async () => {
-    const ok = await confirm({
-      title: t('logs.clearTitle'),
-      description: t('logs.clearBody'),
-      confirmLabel: t('logs.clear'),
-      destructive: true,
-    })
-    if (!ok) return
-    try {
-      await clear.mutateAsync()
-      known.current = new Set()
-      toast.success(t('logs.cleared'))
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : String(e))
-    }
-  }
+  const setValue = (id: string, v: string) => setValues((p) => ({ ...p, [id]: v }))
+  const endpoints = Array.from(new Set(rows.map((r) => r.endpoint).filter(Boolean))).sort()
+  const defs: FilterDef[] = [
+    {
+      id: 'status',
+      label: t('logs.colStatus'),
+      all: t('logs.allStatuses'),
+      options: [
+        { value: 'success', label: t('logs.success') },
+        { value: 'error', label: t('logs.error') },
+      ],
+    },
+    {
+      id: 'endpoint',
+      label: t('logs.colEndpoint'),
+      all: t('logs.allEndpoints'),
+      options: endpoints.map((e) => ({ value: e, label: ENDPOINT_LABEL[e] ? t(ENDPOINT_LABEL[e]) : e })),
+    },
+    {
+      id: 'errorType',
+      label: t('logs.colErrorType'),
+      all: t('logs.allErrorTypes'),
+      options: ERROR_TYPES.map((e) => ({ value: e.id, label: t(e.label), icon: e.icon })),
+    },
+  ]
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title={t('nav.logs')}
-        description={t('page.logs')}
-        actions={
-          <>
-            <label
-              className={cn(
-                'flex h-9 cursor-pointer items-center gap-2 rounded-lg border bg-card px-3 text-sm',
-                live && 'border-primary/30',
-              )}
-            >
-              <span
-                className={cn(
-                  'size-2 rounded-full',
-                  live ? 'animate-pulse-ring bg-primary text-primary' : 'bg-muted-foreground/40',
-                )}
-                aria-hidden
-              />
-              <span className={cn('font-medium', !live && 'text-muted-foreground')}>{live ? t('logs.live') : t('logs.paused')}</span>
-              <Switch checked={live} onCheckedChange={setLive} aria-label={t('logs.autoRefresh')} className="ml-1" />
-            </label>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  variant="outline"
-                  size="icon"
-                  onClick={() => logs.refetch()}
-                  disabled={logs.isFetching}
-                  aria-label={t('common.refresh')}
-                >
-                  <RefreshCw className={cn(logs.isFetching && 'animate-spin')} />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>{t('common.refresh')}</TooltipContent>
-            </Tooltip>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  variant="outline"
-                  size="icon"
-                  onClick={() => setPrivacy(!privacy)}
-                  aria-label={privacy ? t('logs.showEmails') : t('logs.hideEmails')}
-                  aria-pressed={!privacy}
-                >
-                  {privacy ? <EyeOff /> : <Eye />}
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>{privacy ? t('logs.showEmails') : t('logs.hideEmails')}</TooltipContent>
-            </Tooltip>
-            <Button
-              variant="outline"
-              className="text-destructive hover:text-destructive"
-              onClick={onClear}
-              disabled={clear.isPending || rows.length === 0}
-            >
-              {clear.isPending ? <Loader2 className="animate-spin" /> : <Trash2 />}
-              {t('logs.clear')}
-            </Button>
-          </>
-        }
-      />
+      <PageHeader title={t('nav.logs')} description={t('page.logs')} actions={<LogPageActions clearBody={t('logs.clearBody')} canClear={rows.length > 0} />} />
 
-      <div className="flex items-start gap-3 rounded-xl border border-dashed bg-muted/30 px-4 py-3 text-sm animate-rise">
-        <Database className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-        <p className="min-w-0 flex-1 text-muted-foreground">
+      <Tile className="flex flex-col gap-x-8 gap-y-3 text-sm sm:flex-row sm:items-center sm:justify-between">
+        <p className="max-w-[80ch] leading-relaxed text-muted-foreground">
           <span className="font-medium text-foreground">{t('logs.memBannerTitle')}</span> {t('logs.memBannerBody')}
         </p>
-        <Link to="/settings" hash="logging" className="shrink-0 text-sm font-medium text-primary hover:underline">
+        <TextLink to="/settings" hash="logging" className="shrink-0">
           {t('logs.memBannerAction')}
-        </Link>
+        </TextLink>
+      </Tile>
+
+      <div className="space-y-4">
+        <Toolbar
+          search={search}
+          onSearch={setSearch}
+          searchRef={searchRef}
+          placeholder={t('logs.searchPlaceholder')}
+          shortPlaceholder={t('logs.h.searchShort')}
+          filters={defs.map((d) => (
+            <FilterPill key={d.id} def={d} value={values[d.id as keyof typeof values]} onChange={(v) => setValue(d.id, v)} />
+          ))}
+          actions={
+            <>
+              <LiveToggle live={live} onChange={setLive} />
+              <RefreshAction keys={[qk.logs]} />
+            </>
+          }
+        />
+        <FilterChips defs={defs} values={values} searchRef={searchRef} onRemove={(id) => setValue(id, 'all')} onClear={reset} />
+
+        <Card className="gap-0 overflow-hidden py-0">
+          {logs.isLoading ? (
+            <RowsSkeleton />
+          ) : logs.isError ? (
+            <EmptyState
+              icon={ScrollText}
+              title={t('common.error')}
+              description={(logs.error as Error).message}
+              action={
+                <Button size="sm" variant="outline" onClick={() => logs.refetch()}>
+                  {t('common.retry')}
+                </Button>
+              }
+            />
+          ) : rows.length === 0 ? (
+            <EmptyState icon={ScrollText} title={t('logs.emptyTitle')} description={t('logs.emptyDesc')} />
+          ) : filtered.length === 0 ? (
+            <EmptyState
+              icon={Filter}
+              title={t('logs.noMatchTitle')}
+              description={t('logs.noMatchDesc')}
+              action={
+                <Button size="sm" variant="outline" onClick={reset}>
+                  {t('logs.resetFilters')}
+                </Button>
+              }
+            />
+          ) : (
+            <>
+              <SummaryLine totals={totalsOf(filtered)} byStatus={isSet(values.status) || isSet(values.errorType)} />
+              <RequestTable
+                rows={pg.pageItems.map((r) => ({ ...r, time: r.time * 1000, account: labels.account(r), durationMs: r.duration }))}
+                fresh={fresh}
+                selected={selected?.key}
+                onOpen={(key) => setSelected(rows.find((r) => r.key === key) ?? null)}
+              />
+              <TablePagination page={pg.page} pageCount={pg.pageCount} pageSize={pg.pageSize} total={pg.total} onPage={pg.setPage} onPageSize={pg.setPageSize} />
+            </>
+          )}
+        </Card>
+        <p className="text-xs text-muted-foreground">{t('logs.ringNote')}</p>
       </div>
 
-      <SummaryStrip logs={filtered} loading={logs.isLoading} filtered={filtersActive} total={rows.length} />
-
-      <Card className="gap-0 overflow-hidden py-0 shadow-xs">
-        <div className="flex flex-wrap items-center gap-2 border-b p-3">
-          <div className="relative min-w-[200px] flex-1">
-            <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              className="pl-9"
-              placeholder={t('logs.searchPlaceholder')}
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              aria-label={t('logs.searchPlaceholder')}
-            />
-          </div>
-          <Select value={status} onValueChange={setStatus}>
-            <SelectTrigger className="w-[130px]" aria-label={t('logs.colStatus')}>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">{t('logs.allStatuses')}</SelectItem>
-              <SelectItem value="success">{t('logs.success')}</SelectItem>
-              <SelectItem value="error">{t('logs.error')}</SelectItem>
-            </SelectContent>
-          </Select>
-          <Select value={endpoint} onValueChange={setEndpoint}>
-            <SelectTrigger className="w-[150px]" aria-label={t('logs.colEndpoint')}>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">{t('logs.allEndpoints')}</SelectItem>
-              {endpoints.map((e) => (
-                <SelectItem key={e} value={e}>
-                  {ENDPOINT_LABEL[e] ? t(ENDPOINT_LABEL[e]) : e}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Select value={errType} onValueChange={setErrType}>
-            <SelectTrigger className="w-[160px]" aria-label={t('logs.colErrorType')}>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">{t('logs.allErrorTypes')}</SelectItem>
-              {ERROR_TYPES.map((e) => (
-                <SelectItem key={e.id} value={e.id}>
-                  <e.icon />
-                  {t(e.label)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          {filtersActive && (
-            <Button variant="ghost" size="sm" onClick={resetFilters}>
-              <X />
-              {t('logs.resetFilters')}
-            </Button>
-          )}
-        </div>
-
-        {logs.isLoading ? (
-          <div className="space-y-2 p-4">
-            {Array.from({ length: 8 }).map((_, i) => (
-              <Skeleton key={i} className="h-9 w-full" />
-            ))}
-          </div>
-        ) : logs.isError ? (
-          <EmptyState
-            icon={ScrollText}
-            title={t('common.error')}
-            description={(logs.error as Error).message}
-            action={
-              <Button size="sm" variant="outline" onClick={() => logs.refetch()}>
-                {t('common.retry')}
-              </Button>
-            }
-          />
-        ) : rows.length === 0 ? (
-          <EmptyState
-            icon={ScrollText}
-            title={t('logs.emptyTitle')}
-            description={t('logs.emptyDesc')}
-          />
-        ) : filtered.length === 0 ? (
-          <EmptyState
-            icon={Filter}
-            title={t('logs.noMatchTitle')}
-            description={t('logs.noMatchDesc')}
-            action={
-              <Button size="sm" variant="outline" onClick={resetFilters}>
-                {t('logs.resetFilters')}
-              </Button>
-            }
-          />
-        ) : (
-          <>
-            <Table>
-              <TableHeader>
-                <TableRow className="bg-muted/30 hover:bg-muted/30">
-                  <TableHead className="w-8 pl-3" />
-                  <TableHead>{t('logs.colTime')}</TableHead>
-                  <TableHead>{t('logs.colStatus')}</TableHead>
-                  <TableHead>{t('logs.colEndpoint')}</TableHead>
-                  <TableHead>{t('logs.colModel')}</TableHead>
-                  <TableHead>{t('logs.colAccount')}</TableHead>
-                  <TableHead className="text-right">{t('logs.colTokens')}</TableHead>
-                  <TableHead className="text-right">{t('logs.colCredits')}</TableHead>
-                  <TableHead className="pr-4 text-right">{t('logs.colDuration')}</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {pg.pageItems.map((r) => {
-                  const open = expanded === r.key
-                  return (
-                    <Fragment key={r.key}>
-                      <TableRow
-                        tabIndex={0}
-                        aria-expanded={open}
-                        onClick={() => setExpanded(open ? null : r.key)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter' || e.key === ' ') {
-                            e.preventDefault()
-                            setExpanded(open ? null : r.key)
-                          }
-                        }}
-                        className={cn(
-                          'h-11 cursor-pointer transition-colors duration-700 focus-visible:bg-muted/50 focus-visible:outline-none',
-                          fresh.has(r.key) && 'bg-primary/[0.07]',
-                          open && 'border-b-0',
-                        )}
-                      >
-                        <TableCell className="pl-3">
-                          <ChevronRight
-                            className={cn('size-4 text-muted-foreground transition-transform', open && 'rotate-90')}
-                          />
-                        </TableCell>
-                        <TableCell>
-                          <Tooltip>
-                            <TooltipTrigger asChild>
-                              <span className="tabular text-muted-foreground">{timeAgo(r.time, lang)}</span>
-                            </TooltipTrigger>
-                            <TooltipContent>{exactTime(r.time, lang)}</TooltipContent>
-                          </Tooltip>
-                        </TableCell>
-                        <TableCell>
-                          <div className="flex items-center gap-1.5">
-                            <StatusBadge log={r} />
-                            {r.status === 'error' && <ErrorTypeBadge type={r.errorType || 'unknown'} />}
-                          </div>
-                        </TableCell>
-                        <TableCell>
-                          <EndpointChip endpoint={r.endpoint} />
-                        </TableCell>
-                        <TableCell className="max-w-[260px]">
-                          <span className="block truncate font-mono text-[12.5px]">{r.model || '–'}</span>
-                          {r.status === 'error' && r.error && (
-                            <span className="block truncate text-xs text-destructive/80">{r.error}</span>
-                          )}
-                        </TableCell>
-                        <TableCell className="max-w-[220px] truncate text-muted-foreground">{accountLabel(r.accountId)}</TableCell>
-                        <TableCell className="text-right tabular">{r.tokens ? compact(r.tokens) : '–'}</TableCell>
-                        <TableCell className="text-right tabular">{r.credits ? r.credits.toFixed(3) : '–'}</TableCell>
-                        <TableCell
-                          className={cn(
-                            'pr-4 text-right tabular',
-                            r.duration >= 30_000 && 'text-warning',
-                          )}
-                        >
-                          {r.duration ? fmtMs(r.duration) : '–'}
-                        </TableCell>
-                      </TableRow>
-                      {open && (
-                        <TableRow className="bg-muted/20 hover:bg-muted/20">
-                          <TableCell colSpan={9} className="whitespace-normal px-4 pb-4 pt-1">
-                            <LogDetail log={r} account={accountLabel(r.accountId)} />
-                          </TableCell>
-                        </TableRow>
-                      )}
-                    </Fragment>
-                  )
-                })}
-              </TableBody>
-            </Table>
-            <TablePagination page={pg.page} pageCount={pg.pageCount} pageSize={pg.pageSize} total={pg.total} onPage={pg.setPage} onPageSize={pg.setPageSize} />
-            <p className="border-t px-4 py-2 text-xs text-muted-foreground">{t('logs.ringNote')}</p>
-          </>
-        )}
-      </Card>
+      <Sheet open={!!selected} onOpenChange={(o) => !o && setSelected(null)}>
+        <DetailSheetContent className="sm:max-w-[520px]" fallback={searchRef}>
+          {selected && <MemoryDetail log={selected} account={labels.account(selected)} />}
+        </DetailSheetContent>
+      </Sheet>
     </div>
   )
 }
 
-function LogDetail({ log, account }: { log: Keyed; account: string }) {
-  const { t, lang } = useI18n()
-  const meta = ERROR_TYPES.find((e) => e.id === (log.errorType || 'unknown'))
-  const fields: [string, string][] = [
-    [t('logs.colTime'), exactTime(log.time, lang)],
-    [t('logs.colEndpoint'), log.endpoint || '–'],
-    [t('logs.colModel'), log.model || '–'],
-    [t('logs.colAccount'), account],
-    [t('logs.accountId'), log.accountId || '–'],
-    [t('logs.colTokens'), log.tokens ? log.tokens.toLocaleString(lang) : '–'],
-    [t('logs.colCredits'), log.credits ? String(log.credits) : '–'],
-    [t('logs.colDuration'), log.duration ? fmtMs(log.duration) : '–'],
-  ]
+function MemoryDetail({ log, account }: { log: Keyed; account: string }) {
+  const { t } = useI18n()
+  const endpoint = ENDPOINT_LABEL[log.endpoint]
   return (
-    <div className="grid gap-4 rounded-lg border bg-card p-4 animate-rise lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
-      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
-        {fields.map(([k, v]) => (
-          <Fragment key={k}>
-            <dt className="text-muted-foreground">{k}</dt>
-            <dd className="min-w-0 break-all font-mono text-[12.5px]">{v}</dd>
-          </Fragment>
-        ))}
-      </dl>
-      {log.status === 'error' ? (
-        <div className="min-w-0 space-y-2">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <ErrorTypeBadge type={log.errorType || 'unknown'} />
-              {meta && <span className="text-xs text-muted-foreground">{t(meta.hint)}</span>}
-            </div>
-            <CopyButton value={log.error} label={t('common.copy')} />
-          </div>
-          <pre className="max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-md border bg-muted/40 p-3 font-mono text-[12px] leading-relaxed text-destructive">
-            {log.error || t('logs.noErrorText')}
-          </pre>
+    <>
+      <DetailBar log={log} />
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <DetailLead lead={{ ...log, title: log.model || '–', time: log.time * 1000, durationMs: log.duration }} />
+        <div className="space-y-8 px-6 py-8">
+          <ErrorNote status={log.status} type={log.errorType} message={log.error} />
+          <Facts
+            facts={[
+              { label: t('logs.colAccount'), value: account },
+              { label: t('logs.accountId'), value: log.accountId || '–', mono: true },
+              { label: t('logs.colEndpoint'), value: endpoint ? t(endpoint) : log.endpoint || '–' },
+            ]}
+          />
         </div>
-      ) : (
-        <div className="flex items-center text-sm text-muted-foreground">{t('logs.successDetail')}</div>
-      )}
-    </div>
+      </div>
+    </>
   )
 }

@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 import { useI18n } from '@/lib/i18n'
 import { authApi, type BuilderIdStart } from '@/lib/queries.accounts'
 import { errorInfo, isNetworkError, type ErrorInfo } from '../lib'
-import { ErrorCallout, FlowFooter, RegionField, UrlBox, type FlowProps } from './shared'
+import { ErrorCallout, FlowFooter, RegionField, Step, Steps, UrlBox, type FlowProps } from './shared'
 
 const MAX_BACKOFF = 30
 
@@ -96,8 +96,8 @@ export function BuilderIdFlow({ onBack, onSuccess }: FlowProps) {
 
   if (!session) {
     return (
-      <div className="space-y-4">
-        <p className="text-sm text-muted-foreground">{t('accounts.builderId.intro')}</p>
+      <div className="space-y-5">
+        <p className="text-sm leading-relaxed text-muted-foreground">{t('accounts.builderId.intro')}</p>
         <RegionField id="bid-region" value={region} onChange={setRegion} />
         <ErrorCallout error={error} />
         <FlowFooter>
@@ -113,26 +113,27 @@ export function BuilderIdFlow({ onBack, onSuccess }: FlowProps) {
   }
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-col items-center gap-2 rounded-xl border bg-muted/30 px-4 py-6 text-center">
-        <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">{t('accounts.builderId.yourCode')}</p>
-        <div className="flex items-center gap-2">
-          <span className="select-all font-mono text-3xl font-semibold tracking-[0.2em] sm:text-4xl">{session.userCode}</span>
-          <CopyButton value={session.userCode} />
-        </div>
-        <p className="text-sm text-muted-foreground">{t('accounts.builderId.enterCode')}</p>
-      </div>
-      <UrlBox url={session.verificationUri} label={t('accounts.builderId.verifyUrl')} />
-      <div className="flex items-center gap-2.5 rounded-lg border px-3 py-2.5 text-sm" aria-live="polite">
-        {netIssue ? (
-          <WifiOff className="size-4 text-warning" />
-        ) : (
-          <span className="size-2 rounded-full bg-primary text-primary animate-pulse-ring" />
-        )}
+    <div className="space-y-6">
+      <Steps>
+        <Step title={t('accounts.builderId.copyCode')}>
+          <div className="flex items-center justify-between gap-2 rounded-2xl bg-tile py-4 dark:bg-tile-strong pr-3 pl-5">
+            <span className="font-mono text-2xl font-medium tracking-[0.12em] select-all sm:text-[32px]">{session.userCode}</span>
+            <CopyButton value={session.userCode} />
+          </div>
+        </Step>
+        <Step title={t('accounts.builderId.enterCode')}>
+          <UrlBox url={session.verificationUri} label={t('accounts.builderId.verifyUrl')} primary />
+        </Step>
+      </Steps>
+      <div className="flex items-center gap-3 border-t pt-4 text-sm" aria-live="polite">
+        {netIssue ? <WifiOff className="size-4 text-warning" /> : <Loader2 className="size-4 animate-spin text-muted-foreground" />}
         <span className="flex-1">
           {netIssue ? t('accounts.builderId.netRetry') : slowDown ? t('accounts.builderId.slowDown') : t('accounts.builderId.waiting')}
         </span>
-        <span className="text-xs text-muted-foreground tabular">{t('accounts.builderId.nextCheck', { s: nextIn })}</span>
+        {/* The countdown changes every second; keep it out of the live region. */}
+        <span aria-hidden className="text-xs text-muted-foreground tabular">
+          {t('accounts.builderId.nextCheck', { s: nextIn })}
+        </span>
       </div>
       <FlowFooter>
         <Button variant="ghost" onClick={cancel}>

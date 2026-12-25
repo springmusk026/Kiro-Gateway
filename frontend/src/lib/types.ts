@@ -410,6 +410,8 @@ export interface UsagePoint {
   time: string
   requests: number
   errors: number
+  /** The client disconnected before the answer was complete: neither a success nor an error. */
+  cancelled: number
   inputTokens: number
   outputTokens: number
   credits: number

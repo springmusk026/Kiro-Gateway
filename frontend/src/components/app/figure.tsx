@@ -97,21 +97,38 @@ export function RuleRow({ label, children, className }: { label: ReactNode; chil
   )
 }
 
-/** The bar of a limit. It turns amber at 80% and red at 95%, matching the alerts. */
-export function Meter({ value, label, tone, className }: { value: number; label: string; tone?: 'auto' | 'primary' | 'success'; className?: string }) {
+/**
+ * The bar of a limit. `value` is the percentage used; it turns amber at 80% and
+ * red at 95%, matching the alerts. Beside a number that says what is left, pass
+ * `remaining` so that the bar shows the same thing and shrinks with it.
+ */
+export function Meter({
+  value,
+  label,
+  tone,
+  remaining,
+  className,
+}: {
+  value: number
+  label: string
+  tone?: 'auto' | 'primary' | 'success'
+  remaining?: boolean
+  className?: string
+}) {
   const pct = Math.max(0, Math.min(100, value))
+  const shown = remaining ? 100 - pct : pct
   const fill =
     tone === 'success' ? 'bg-success-fill' : tone === 'primary' || pct < 80 ? 'bg-primary' : pct < 95 ? 'bg-warning-fill' : 'bg-destructive'
   return (
     <div
       role="progressbar"
       aria-label={label}
-      aria-valuenow={Math.round(pct)}
+      aria-valuenow={Math.round(shown)}
       aria-valuemin={0}
       aria-valuemax={100}
       className={cn('h-1.5 overflow-hidden rounded-full bg-tile-strong', className)}
     >
-      <div className={cn('h-full origin-left rounded-full transition-transform duration-500 ease-out', fill)} style={{ transform: `scaleX(${pct / 100})` }} />
+      <div className={cn('h-full rounded-full transition-transform duration-500 ease-out', fill)} style={{ transform: `translateX(${shown - 100}%)` }} />
     </div>
   )
 }

@@ -1,13 +1,13 @@
-import { Gauge, Route } from 'lucide-react'
-import { Label } from '@/components/ui/label'
+import { useMemo } from 'react'
+import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
 import { useI18n } from '@/lib/i18n'
-import type { MessageKey } from '@/locales/en'
+import { useBudgets, useSaveBudgets } from '@/lib/queries.cost'
 import { useEndpointConfig, useSaveEndpoint, useSaveSettings, useSettings } from '@/lib/queries.settings'
 import type { EndpointConfig } from '@/lib/types'
-import { cn } from '@/lib/utils'
-import { SectionCard, SettingRow, runSave, useDraft } from './section-card'
+import type { MessageKey } from '@/locales/en'
+import { RadioRows, SectionCard, SettingRow, SettingRows, describedBy, runSave, useDraft } from './section-card'
 
 const PROTOCOLS: { id: EndpointConfig['upstreamProtocol']; label: MessageKey; hint: MessageKey }[] = [
   { id: 'auto', label: 'settings.protoAuto', hint: 'settings.protoAutoHint' },
@@ -26,10 +26,10 @@ export function EndpointCard() {
   const q = useEndpointConfig()
   const save = useSaveEndpoint()
   const { draft, setDraft, dirty, reset, commit } = useDraft(q.data)
+  const autoEndpoint = (draft?.preferredEndpoint || 'auto') === 'auto'
 
   return (
     <SectionCard
-      icon={Route}
       title={t('settings.upstream')}
       description={t('settings.upstreamDesc')}
       loading={!draft}
@@ -41,48 +41,28 @@ export function EndpointCard() {
       }}
     >
       {draft && (
-        <div className="space-y-6">
-          <div className="space-y-2">
-            <Label>{t('settings.protocol')}</Label>
-            <div role="radiogroup" className="grid gap-2 sm:grid-cols-3">
-              {PROTOCOLS.map((p) => {
-                const active = (draft.upstreamProtocol || 'auto') === p.id
-                return (
-                  <button
-                    key={p.id}
-                    type="button"
-                    role="radio"
-                    aria-checked={active}
-                    onClick={() => setDraft((d) => ({ ...d, upstreamProtocol: p.id }))}
-                    className={cn(
-                      'rounded-lg border p-3 text-left transition-colors hover:border-primary/40',
-                      active && 'border-primary bg-primary/[0.05] ring-1 ring-primary/30',
-                    )}
-                  >
-                    <span className="flex items-center gap-2 text-sm font-medium">
-                      <span
-                        className={cn(
-                          'grid size-3.5 place-items-center rounded-full border',
-                          active && 'border-primary',
-                        )}
-                      >
-                        {active && <span className="size-1.5 rounded-full bg-primary" />}
-                      </span>
-                      {t(p.label)}
-                    </span>
-                    <span className="mt-1 block text-xs leading-relaxed text-muted-foreground">{t(p.hint)}</span>
-                  </button>
-                )
-              })}
+        <SettingRows>
+          <div className="space-y-3">
+            <div>
+              <p id="protocol-label" className="text-sm font-medium">
+                {t('settings.protocol')}
+              </p>
+              <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">{t('settings.protocolEnv')}</p>
             </div>
-            <p className="text-xs text-muted-foreground">{t('settings.protocolEnv')}</p>
+            <RadioRows
+              name="protocol"
+              labelledBy="protocol-label"
+              value={draft.upstreamProtocol || 'auto'}
+              options={PROTOCOLS.map((p) => ({ id: p.id, label: t(p.label), hint: t(p.hint) }))}
+              onChange={(v) => setDraft((d) => ({ ...d, upstreamProtocol: v }))}
+            />
           </div>
-          <SettingRow id="pref-ep" label={t('settings.preferredEndpoint')} hint={t('settings.preferredEndpointHint')}>
+          <SettingRow field id="pref-ep" label={t('settings.preferredEndpoint')} hint={t('settings.preferredEndpointHint')}>
             <Select
               value={draft.preferredEndpoint || 'auto'}
               onValueChange={(v) => setDraft((d) => ({ ...d, preferredEndpoint: v as EndpointConfig['preferredEndpoint'] }))}
             >
-              <SelectTrigger id="pref-ep" className="w-48">
+              <SelectTrigger id="pref-ep" className="w-full" aria-describedby="pref-ep-hint">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -97,50 +77,106 @@ export function EndpointCard() {
           <SettingRow
             id="ep-fallback"
             label={t('settings.fallback')}
-            hint={draft.preferredEndpoint === 'auto' ? t('settings.fallbackAutoHint') : t('settings.fallbackHint')}
+            hint={autoEndpoint ? t('settings.fallbackAutoHint') : t('settings.fallbackHint')}
           >
             <Switch
               id="ep-fallback"
+              aria-describedby="ep-fallback-hint"
               checked={draft.endpointFallback}
-              disabled={draft.preferredEndpoint === 'auto'}
+              disabled={autoEndpoint}
               onCheckedChange={(v) => setDraft((d) => ({ ...d, endpointFallback: v }))}
             />
           </SettingRow>
-          <p className="text-xs text-muted-foreground">{t('settings.apiKeyAccountsNote')}</p>
-        </div>
+          <p className="text-[13px] leading-relaxed text-muted-foreground">{t('settings.apiKeyAccountsNote')}</p>
+        </SettingRows>
       )}
     </SectionCard>
   )
 }
 
-export function UsageCard() {
+const PERCENT = /^\d*\.?\d+$/
+
+/**
+ * What happens as an account nears and passes its limit. The two settings are
+ * stored by different endpoints; Save sends only the one that changed.
+ */
+export function AccountUsageCard() {
   const { t } = useI18n()
   const settings = useSettings()
-  const save = useSaveSettings()
-  const server = settings.data ? { allowOverUsage: settings.data.allowOverUsage } : undefined
-  const { draft, setDraft, dirty, reset, commit } = useDraft(server)
+  const budgets = useBudgets(false)
+  const saveSettings = useSaveSettings()
+  const saveBudgets = useSaveBudgets()
+  const over = useDraft(settings.data ? { allowOverUsage: settings.data.allowOverUsage } : undefined)
+  const threshold = useDraft(
+    useMemo(() => (budgets.data ? { pct: String(Math.round(budgets.data.usageRoutingThreshold * 1000) / 10) } : undefined), [budgets.data]),
+  )
+  const fromEnv = budgets.data?.thresholdFromEnv
+  const raw = threshold.draft?.pct.trim() ?? ''
+  const pct = Number(raw)
+  const invalid = !!threshold.draft && (!PERCENT.test(raw) || pct < 1 || pct > 100)
+
   return (
     <SectionCard
-      icon={Gauge}
       title={t('settings.usage')}
       description={t('settings.usageDesc')}
-      loading={!draft}
-      dirty={dirty}
-      saving={save.isPending}
-      onReset={reset}
-      onSave={async () => {
-        if (draft && (await runSave(() => save.mutateAsync({ allowOverUsage: draft.allowOverUsage }), t('settings.saved'))))
-          commit()
+      loading={!over.draft || !threshold.draft}
+      dirty={over.dirty || threshold.dirty}
+      saving={saveSettings.isPending || saveBudgets.isPending}
+      saveDisabled={invalid}
+      onReset={() => {
+        over.reset()
+        threshold.reset()
       }}
+      onSave={() =>
+        runSave(async () => {
+          if (threshold.dirty) {
+            await saveBudgets.mutateAsync({ usageRoutingThreshold: pct / 100 })
+            threshold.commit()
+          }
+          if (over.dirty && over.draft) {
+            await saveSettings.mutateAsync({ allowOverUsage: over.draft.allowOverUsage })
+            over.commit()
+          }
+        }, t('settings.saved'))
+      }
     >
-      {draft && (
-        <SettingRow id="over-usage" label={t('settings.allowOverUsage')} hint={t('settings.allowOverUsageHint')}>
-          <Switch
-            id="over-usage"
-            checked={draft.allowOverUsage}
-            onCheckedChange={(v) => setDraft((d) => ({ ...d, allowOverUsage: v }))}
-          />
-        </SettingRow>
+      {over.draft && threshold.draft && (
+        <SettingRows>
+          <SettingRow
+            field="narrow"
+            id="usage-threshold"
+            label={t('cost.threshold')}
+            hint={
+              <>
+                {t('cost.thresholdHint')}
+                {fromEnv && <span className="mt-1 block text-warning">{t('cost.thresholdEnv')}</span>}
+              </>
+            }
+            error={invalid && t('cost.thresholdInvalid')}
+          >
+            <div className="flex items-center gap-2">
+              <Input
+                id="usage-threshold"
+                inputMode="decimal"
+                className="w-24 text-right tabular"
+                value={threshold.draft.pct}
+                aria-invalid={invalid}
+                aria-describedby={describedBy('usage-threshold', invalid)}
+                disabled={fromEnv}
+                onChange={(e) => threshold.setDraft(() => ({ pct: e.target.value }))}
+              />
+              <span className="text-sm text-muted-foreground">%</span>
+            </div>
+          </SettingRow>
+          <SettingRow id="over-usage" label={t('settings.allowOverUsage')} hint={t('settings.allowOverUsageHint')}>
+            <Switch
+              id="over-usage"
+              aria-describedby="over-usage-hint"
+              checked={over.draft.allowOverUsage}
+              onCheckedChange={(v) => over.setDraft((d) => ({ ...d, allowOverUsage: v }))}
+            />
+          </SettingRow>
+        </SettingRows>
       )}
     </SectionCard>
   )

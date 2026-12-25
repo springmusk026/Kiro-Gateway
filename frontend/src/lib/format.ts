@@ -83,17 +83,35 @@ export function maskEmail(email: string | undefined | null): string {
   return `${u}@${domain}`
 }
 
-export async function copyToClipboard(text: string): Promise<void> {
+/**
+ * Copies text and reports whether it worked. Browsers only offer the clipboard
+ * API over HTTPS or on localhost, so a console opened over plain HTTP uses a
+ * selected field instead. That field must be inside an open dialog: its focus
+ * trap would take the selection away from one outside.
+ */
+export async function copyToClipboard(text: string): Promise<boolean> {
   try {
     await navigator.clipboard.writeText(text)
+    return true
   } catch {
+    const from = document.activeElement
+    const dialogs = document.querySelectorAll('[role="dialog"], [role="alertdialog"]')
     const ta = document.createElement('textarea')
     ta.value = text
+    ta.setAttribute('aria-hidden', 'true')
     ta.style.position = 'fixed'
     ta.style.opacity = '0'
-    document.body.appendChild(ta)
+    ;(dialogs[dialogs.length - 1] ?? document.body).appendChild(ta)
+    ta.focus({ preventScroll: true })
     ta.select()
-    document.execCommand('copy')
+    let ok = false
+    try {
+      ok = document.execCommand('copy')
+    } catch {
+      /* not supported */
+    }
     ta.remove()
+    if (from instanceof HTMLElement) from.focus({ preventScroll: true })
+    return ok
   }
 }

@@ -90,6 +90,7 @@ type UsagePoint struct {
 	Time         time.Time `json:"time"`
 	Requests     int64     `json:"requests"`
 	Errors       int64     `json:"errors"`
+	Cancelled    int64     `json:"cancelled"` // the client disconnected; neither a success nor an error
 	InputTokens  int64     `json:"inputTokens"`
 	OutputTokens int64     `json:"outputTokens"`
 	CacheRead    int64     `json:"cacheReadTokens"`
@@ -344,15 +345,15 @@ type AnalyticsReport struct {
 // requests in the window is left out, as its tenths would not be meaningful.
 type AnalyticsCacheRow struct {
 	Model            string  `json:"model"`
-	Requests         int64   `json:"requests"`          // successful, credited requests
-	Credits          float64 `json:"credits"`           // spent by the model in the window
-	CreditsAtP10     float64 `json:"creditsAtP10"`      // the cheapest tenth: the cached price
-	CreditsAtP50     float64 `json:"creditsAtP50"`      // the median request, as PostgreSQL interpolates it
-	CreditsAtP90     float64 `json:"creditsAtP90"`      // the dearest tenth: the cold price
-	SavingsShare     float64 `json:"savingsShare"`      // 0..1, the share of a cold request's credits the cache removes
-	CachedCredits    float64 `json:"cachedCredits"`     // the most the cache saved in the window
-	CachedRequests   float64 `json:"cachedRequests"`    // requests that paid the cached price
-	FullPriceCredits float64 `json:"fullPriceCredits"`  // what the window would have cost with no cache
+	Requests         int64   `json:"requests"`         // successful, credited requests
+	Credits          float64 `json:"credits"`          // spent by the model in the window
+	CreditsAtP10     float64 `json:"creditsAtP10"`     // the cheapest tenth: the cached price
+	CreditsAtP50     float64 `json:"creditsAtP50"`     // the median request, as PostgreSQL interpolates it
+	CreditsAtP90     float64 `json:"creditsAtP90"`     // the dearest tenth: the cold price
+	SavingsShare     float64 `json:"savingsShare"`     // 0..1, the share of a cold request's credits the cache removes
+	CachedCredits    float64 `json:"cachedCredits"`    // the most the cache saved in the window
+	CachedRequests   float64 `json:"cachedRequests"`   // requests that paid the cached price
+	FullPriceCredits float64 `json:"fullPriceCredits"` // what the window would have cost with no cache
 
 	// Measured by the database (SetMeasured) before Finish.
 	savedBelowCold float64 // sum(p90 - credits), each term floored at 0

@@ -1,10 +1,9 @@
-import { Brain, Eye, Globe, Image as ImageIcon, List, Loader2, Search } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { Eye, List, Loader2, Search } from 'lucide-react'
+import { useMemo, useRef, useState } from 'react'
 import { CopyButton } from '@/components/app/copy-button'
 import { EmptyState } from '@/components/app/empty-state'
-import { Badge } from '@/components/ui/badge'
+import { SectionTitle } from '@/components/app/figure'
 import { Button } from '@/components/ui/button'
-import { Card } from '@/components/ui/card'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { ScrollArea } from '@/components/ui/scroll-area'
@@ -18,67 +17,62 @@ const ENDPOINTS: { method: string; path: string; label: MessageKey; tag: string 
   { method: 'POST', path: '/v1/messages', label: 'keys.epMessages', tag: 'Anthropic' },
   { method: 'POST', path: '/v1/chat/completions', label: 'keys.epChat', tag: 'OpenAI' },
   { method: 'POST', path: '/v1/responses', label: 'keys.epResponses', tag: 'OpenAI' },
-  { method: 'GET', path: '/v1/models', label: 'keys.epModels', tag: 'OpenAI · Anthropic' },
+  { method: 'GET', path: '/v1/models', label: 'keys.epModels', tag: 'OpenAI, Anthropic' },
   { method: 'GET', path: '/v1/stats', label: 'keys.epStats', tag: 'Kiro Gateway' },
 ]
 
-export function EndpointsCard() {
+const ROW = 'grid grid-cols-[4.5rem_minmax(0,1fr)_auto] items-center gap-x-4 py-2.5 md:grid-cols-[6rem_minmax(0,22rem)_minmax(0,1fr)_auto]'
+
+/** Every URL of the gateway, for clients the setup above does not cover. */
+export function Endpoints() {
   const { t } = useI18n()
   const [modelsOpen, setModelsOpen] = useState(false)
+  const opener = useRef<HTMLButtonElement>(null)
   const base = origin()
   return (
-    <Card className="gap-0 py-0 shadow-xs">
-      <div className="flex flex-wrap items-start justify-between gap-3 px-5 pt-5 sm:px-6">
-        <div className="flex items-start gap-3">
-          <div className="grid size-9 shrink-0 place-items-center rounded-lg bg-accent text-accent-foreground">
-            <Globe className="size-[18px]" />
-          </div>
-          <div>
-            <h3 className="font-display font-medium leading-tight tracking-[-0.01em]">{t('keys.endpoints')}</h3>
-            <p className="mt-1 text-sm text-muted-foreground">{t('keys.endpointsDesc')}</p>
-          </div>
-        </div>
-        <Button variant="outline" size="sm" onClick={() => setModelsOpen(true)}>
-          <List />
-          {t('keys.viewModels')}
-        </Button>
-      </div>
-      <div className="px-5 py-5 sm:px-6">
-        <div className="mb-3 flex items-center gap-2 rounded-lg border bg-muted/40 py-1 pl-3 pr-1">
-          <span className="text-xs font-medium text-muted-foreground">{t('keys.baseUrl')}</span>
-          <code className="min-w-0 flex-1 truncate font-mono text-[13px]">{base}</code>
-          <CopyButton value={base} />
-        </div>
-        <ul className="divide-y rounded-lg border">
+    <section className="space-y-5">
+      <SectionTitle
+        title={t('keys.endpoints')}
+        description={t('keys.endpointsDesc')}
+        actions={
+          <Button ref={opener} variant="outline" size="sm" onClick={() => setModelsOpen(true)}>
+            <List />
+            {t('keys.viewModels')}
+          </Button>
+        }
+      />
+      <div>
+        <ul className="divide-y border-y">
+          <li className={ROW}>
+            <span className="text-sm font-medium">{t('keys.baseUrl')}</span>
+            <code className="min-w-0 truncate font-mono text-[13px]">{base}</code>
+            <span className="hidden text-sm text-muted-foreground md:block">{t('keys.baseUrlHint')}</span>
+            <CopyButton value={base} />
+          </li>
           {ENDPOINTS.map((e) => (
-            <li key={e.path} className="group flex items-center gap-3 py-1.5 pl-3 pr-1.5">
-              <Badge
-                variant="outline"
-                className={
-                  'w-12 justify-center font-mono text-[10px] ' +
-                  (e.method === 'POST' ? 'border-primary/30 text-primary' : 'border-success/40 text-success')
-                }
-              >
-                {e.method}
-              </Badge>
-              <div className="min-w-0 flex-1">
+            <li key={e.path} className={ROW}>
+              <span className="font-mono text-xs text-muted-foreground">{e.method}</span>
+              <span className="min-w-0">
                 <code className="block truncate font-mono text-[13px]">{e.path}</code>
-                <span className="text-xs text-muted-foreground">
+                <span className="block text-xs text-muted-foreground md:hidden">
                   {t(e.label)} · {e.tag}
                 </span>
-              </div>
+              </span>
+              <span className="hidden text-sm md:block">
+                {t(e.label)} <span className="text-muted-foreground">· {e.tag}</span>
+              </span>
               <CopyButton value={base + e.path} />
             </li>
           ))}
         </ul>
         <p className="mt-3 text-xs text-muted-foreground">{t('keys.authHeaders')}</p>
       </div>
-      <ModelsDialog open={modelsOpen} onOpenChange={setModelsOpen} />
-    </Card>
+      <ModelsDialog open={modelsOpen} onOpenChange={setModelsOpen} onClosed={() => opener.current?.focus()} />
+    </section>
   )
 }
 
-function ModelsDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (v: boolean) => void }) {
+function ModelsDialog({ open, onOpenChange, onClosed }: { open: boolean; onOpenChange: (v: boolean) => void; onClosed: () => void }) {
   const { t } = useI18n()
   const q = usePublicModels(open)
   const thinking = useThinking()
@@ -90,14 +84,20 @@ function ModelsDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (v:
   }, [q.data, search])
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent
+        className="sm:max-w-lg"
+        onCloseAutoFocus={(e) => {
+          e.preventDefault()
+          onClosed()
+        }}
+      >
         <DialogHeader>
           <DialogTitle>{t('keys.modelsTitle')}</DialogTitle>
           <DialogDescription>{t('keys.modelsDesc')}</DialogDescription>
         </DialogHeader>
         <div className="relative">
           <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input className="pl-9" placeholder={t('common.search')} value={search} onChange={(e) => setSearch(e.target.value)} />
+          <Input className="pl-9" placeholder={t('common.search')} aria-label={t('common.search')} value={search} onChange={(e) => setSearch(e.target.value)} />
         </div>
         {q.isLoading ? (
           <div className="flex items-center justify-center gap-2 py-10 text-sm text-muted-foreground">
@@ -113,18 +113,9 @@ function ModelsDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (v:
               {list.map((m) => (
                 <li key={m.id} className="flex items-center gap-2 py-1.5 pl-3 pr-1">
                   <code className="min-w-0 flex-1 truncate font-mono text-[13px]">{m.id}</code>
-                  {m.id.endsWith(suffix) && (
-                    <Badge variant="secondary" className="gap-1">
-                      <Brain />
-                      {t('keys.thinking')}
-                    </Badge>
-                  )}
-                  {m.supports_image && (
-                    <Badge variant="secondary" className="gap-1">
-                      <ImageIcon />
-                      {t('keys.vision')}
-                    </Badge>
-                  )}
+                  <span className="shrink-0 text-xs text-muted-foreground">
+                    {[m.id.endsWith(suffix) && t('keys.thinking'), m.supports_image && t('keys.vision')].filter(Boolean).join(', ')}
+                  </span>
                   <CopyButton value={m.id} />
                 </li>
               ))}

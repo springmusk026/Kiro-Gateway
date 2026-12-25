@@ -1,35 +1,41 @@
-import { AlertTriangle, Ban, Clock, KeyRound, PauseCircle, ShieldAlert, Sparkles, Gauge } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { Badge } from '@/components/ui/badge'
+import { Meter, StatusText } from '@/components/app/figure'
+import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { dateTime, timeAgo } from '@/lib/format'
+import { dateTime } from '@/lib/format'
 import { useI18n } from '@/lib/i18n'
 import type { Account } from '@/lib/types'
 import { cn } from '@/lib/utils'
-import { authLabel, health, isApiKeyAccount, isBanned, isExpired, isOverQuota, planTier, type Health } from './lib'
+import type { MessageKey } from '@/locales/en'
+import { useAccountActions } from './actions'
+import {
+  authLabel,
+  calendarDay,
+  creditCount,
+  creditTotals,
+  fixFor,
+  health,
+  isBanned,
+  isTrialActive,
+  needsAttention,
+  planLabel,
+  type Fix,
+  type Health,
+  type PoolAccount,
+} from './lib'
 
-const dotTone: Record<Health, string> = {
-  healthy: 'bg-success text-success animate-pulse-ring',
-  expired: 'bg-success text-success',
-  quota: 'bg-warning',
-  noToken: 'bg-destructive',
-  disabled: 'bg-muted-foreground/40',
-  banned: 'bg-destructive',
-  suspended: 'bg-destructive',
-  sysDisabled: 'bg-warning',
-}
-
-export function HealthDot({ account, className }: { account: Account; className?: string }) {
-  const { t } = useI18n()
-  const h = health(account)
-  return (
-    <span
-      role="img"
-      aria-label={t(`accounts.health.${h}`)}
-      title={t(`accounts.health.${h}`)}
-      className={cn('inline-block size-2 shrink-0 rounded-full', dotTone[h], className)}
-    />
-  )
+const TONE: Record<Health, 'success' | 'warning' | 'danger' | 'muted' | 'info'> = {
+  healthy: 'success',
+  expired: 'success',
+  overages: 'info',
+  refreshFailed: 'danger',
+  nearLimit: 'warning',
+  quota: 'danger',
+  noToken: 'danger',
+  sysDisabled: 'danger',
+  banned: 'danger',
+  suspended: 'danger',
+  disabled: 'muted',
 }
 
 function Tip({ children, tip }: { children: ReactNode; tip?: ReactNode }) {
@@ -37,208 +43,133 @@ function Tip({ children, tip }: { children: ReactNode; tip?: ReactNode }) {
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <span className="inline-flex cursor-default">{children}</span>
+        <span className="inline-flex max-w-full">{children}</span>
       </TooltipTrigger>
       <TooltipContent className="max-w-xs">{tip}</TooltipContent>
     </Tooltip>
   )
 }
 
-const tone = {
-  danger: 'border-destructive/25 bg-destructive/10 text-destructive',
-  warning: 'border-warning/30 bg-warning/12 text-[color-mix(in_oklab,var(--warning)_75%,var(--foreground))]',
-  success: 'border-success/25 bg-success/10 text-success',
-  info: 'border-info/25 bg-info/10 text-info',
-  muted: 'border-border bg-muted text-muted-foreground',
-  primary: 'border-primary/25 bg-primary/10 text-primary',
-} as const
-export type Tone = keyof typeof tone
-
-export function Pill({ tone: tn, children, className }: { tone: Tone; children: ReactNode; className?: string }) {
-  return (
-    <Badge variant="outline" className={cn('h-5 gap-1 rounded-md px-1.5 text-[11px] font-medium', tone[tn], className)}>
-      {children}
-    </Badge>
-  )
-}
-
-/** Status badges with explanations (ban reason, expiry, quota). */
-export function StatusBadges({ account: a, compact }: { account: Account; compact?: boolean }) {
+/** The state of an account in words, plus one line on why when there is something to know. */
+export function useAccountState(a: PoolAccount) {
   const { t, lang } = useI18n()
-  const out: ReactNode[] = []
-  if (isBanned(a)) {
-    const reason = (
-      <div className="space-y-1">
-        <p className="font-medium">{t('accounts.badge.bannedTip')}</p>
-        {a.banReason && <p>{a.banReason}</p>}
-        {a.banTime > 0 && <p className="opacity-80">{dateTime(a.banTime, lang)}</p>}
-        <p className="opacity-80">{t('accounts.badge.reenableTip')}</p>
-      </div>
-    )
-    out.push(
-      <Tip key="ban" tip={reason}>
-        <Pill tone={a.banStatus === 'DISABLED' ? 'warning' : 'danger'}>
-          {a.banStatus === 'DISABLED' ? <ShieldAlert /> : <Ban />}
-          {a.banStatus === 'SUSPENDED'
-            ? t('accounts.badge.suspended')
-            : a.banStatus === 'DISABLED'
-              ? t('accounts.badge.sysDisabled')
-              : t('accounts.badge.banned')}
-        </Pill>
-      </Tip>,
-    )
-  } else {
-    if (!a.enabled)
-      out.push(
-        <Pill key="dis" tone="muted">
-          <PauseCircle />
-          {t('accounts.badge.disabled')}
-        </Pill>,
-      )
-    if (!a.hasToken)
-      out.push(
-        <Tip key="tok" tip={t('accounts.badge.noTokenTip')}>
-          <Pill tone="danger">
-            <KeyRound />
-            {t('accounts.badge.noToken')}
-          </Pill>
-        </Tip>,
-      )
-    else if (isExpired(a) && !isApiKeyAccount(a))
-      out.push(
-        <Tip key="exp" tip={t('accounts.badge.expiredTip', { when: timeAgo(a.expiresAt, lang) })}>
-          <Pill tone="warning">
-            <Clock />
-            {t('accounts.badge.expired')}
-          </Pill>
-        </Tip>,
-      )
-    if (isOverQuota(a))
-      out.push(
-        <Tip key="q" tip={a.nextResetDate ? t('accounts.badge.quotaTip', { date: a.nextResetDate }) : undefined}>
-          <Pill tone="warning">
-            <Gauge />
-            {t('accounts.badge.quota')}
-          </Pill>
-        </Tip>,
-      )
-    if (!out.length && !compact)
-      out.push(
-        <Pill key="ok" tone="success">
-          {t('accounts.badge.healthy')}
-        </Pill>,
-      )
+  const h = health(a)
+  const resets = a.nextResetDate ? t('accounts.usage.resets', { date: calendarDay(a.nextResetDate, lang) }) : ''
+  let reason = ''
+  if (isBanned(a)) reason = a.banReason || t('accounts.detail.bannedNoReason')
+  else if (h === 'noToken') reason = a.refreshError || t('accounts.badge.noTokenTip')
+  else if (h === 'refreshFailed') reason = a.refreshError || ''
+  else if (h === 'quota' || h === 'nearLimit' || h === 'overages') reason = resets
+  else if (h === 'expired') reason = t('accounts.badge.expiredHint')
+  return {
+    tone: TONE[h],
+    // Access tokens expire all the time and renew on use, so that is not a state of its own.
+    label: t(`accounts.badge.${h === 'expired' ? 'healthy' : h}`),
+    reason,
+    fix: fixFor(a),
+    /** The row is tinted and offers the fix. */
+    problem: needsAttention(a),
   }
-  if (!out.length) return null
-  return <div className="flex flex-wrap items-center gap-1">{out}</div>
 }
 
-const planTone = {
-  power: 'border-chart-4/30 bg-chart-4/10 text-chart-4',
-  proPlus: 'border-primary/30 bg-primary/10 text-primary',
-  pro: 'border-info/30 bg-info/10 text-info',
-  free: 'border-border bg-muted text-muted-foreground',
-  other: 'border-border bg-muted text-muted-foreground',
-} as const
-
-export function PlanBadge({ account: a }: { account: Account }) {
-  const { t } = useI18n()
-  const tier = planTier(a)
-  if (!a.subscriptionType && !a.subscriptionTitle) return <span className="text-xs text-muted-foreground">–</span>
-  const label = a.subscriptionTitle || (tier === 'other' ? a.subscriptionType || t('accounts.plan.unknown') : t(`accounts.plan.${tier}`))
-  return (
-    <Badge variant="outline" className={cn('h-5 max-w-40 rounded-md px-1.5 text-[11px]', planTone[tier])}>
-      {tier === 'power' || tier === 'proPlus' ? <Sparkles /> : null}
-      <span className="truncate">{label}</span>
-    </Badge>
-  )
-}
-
-export function TrialBadge({ account: a }: { account: Account }) {
+export function AccountStatus({ account: a, className }: { account: PoolAccount; className?: string }) {
   const { t, lang } = useI18n()
-  if (a.trialStatus !== 'ACTIVE' || a.trialUsageLimit <= 0) return null
-  const pct = Math.round(Math.min(1, a.trialUsagePercent) * 100)
+  const s = useAccountState(a)
+  const tip = isBanned(a) ? (
+    <div className="space-y-1">
+      <p>{t('accounts.badge.bannedTip')}</p>
+      <p>{s.reason}</p>
+      {a.banTime > 0 && <p className="opacity-80">{dateTime(a.banTime, lang)}</p>}
+    </div>
+  ) : (
+    s.reason
+  )
   return (
-    <Tip
-      tip={
-        <span>
-          {t('accounts.trial.tip', {
-            used: a.trialUsageCurrent.toFixed(1),
-            limit: a.trialUsageLimit.toFixed(0),
-            pct,
-          })}
-          {a.trialExpiresAt > 0 && <> · {t('accounts.trial.expires', { when: timeAgo(a.trialExpiresAt, lang) })}</>}
-        </span>
-      }
-    >
-      <Pill tone="info">{t('accounts.trial.badge', { pct })}</Pill>
+    <Tip tip={tip}>
+      <StatusText tone={s.tone} className={cn('min-w-0', className)}>
+        <span className="truncate">{s.label}</span>
+      </StatusText>
     </Tip>
   )
 }
 
-export function AuthBadge({ account }: { account: Account }) {
-  const { t } = useI18n()
-  return (
-    <Badge variant="outline" className="h-5 rounded-md px-1.5 text-[11px] font-normal text-muted-foreground">
-      {authLabel(account, t)}
-    </Badge>
-  )
+const FIXES: Record<Fix, MessageKey> = {
+  reenable: 'accounts.action.reenable',
+  overages: 'accounts.action.useOverages',
+  refresh: 'accounts.action.retryRefresh',
 }
 
-/** Usage bar; `fraction` is 0..1. */
-export function UsageBar({
-  fraction,
-  className,
-  thin,
-}: {
-  fraction: number
-  className?: string
-  thin?: boolean
-}) {
-  const pct = Math.max(0, Math.min(100, fraction * 100))
+/** The one action that gets a problem account serving again. */
+export function FixButton({ account: a, compact, className }: { account: PoolAccount; compact?: boolean; className?: string }) {
+  const { t } = useI18n()
+  const act = useAccountActions()
+  const { fix } = useAccountState(a)
+  if (!fix) return null
   return (
-    <div
-      role="progressbar"
-      aria-valuemin={0}
-      aria-valuemax={100}
-      aria-valuenow={Math.round(pct)}
-      className={cn('relative w-full overflow-hidden rounded-full bg-muted', thin ? 'h-1' : 'h-1.5', className)}
+    <Button
+      size={compact ? 'xs' : 'sm'}
+      variant="outline"
+      // The small one keeps a 32px target.
+      className={cn('bg-card', compact && "relative before:absolute before:-inset-1 before:content-['']", className)}
+      disabled={act.busy.has(a.id)}
+      onClick={(e) => {
+        e.stopPropagation()
+        if (fix === 'reenable') act.reenable(a)
+        else if (fix === 'refresh') act.refresh(a)
+        else act.openDetail(a.id, 'settings', 'overages')
+      }}
     >
-      <div
-        className={cn(
-          'h-full rounded-full transition-[width] duration-700 ease-out',
-          pct >= 90 ? 'bg-destructive' : pct >= 70 ? 'bg-warning' : 'bg-primary',
-        )}
-        style={{ width: `${pct}%` }}
-      />
-    </div>
+      {t(FIXES[fix])}
+    </Button>
   )
 }
 
-export function UsageCell({ account: a }: { account: Account }) {
+/** Plan, sign-in type, region and a raised weight, in one quiet line. */
+export function useAccountFacts(a: Account) {
   const { t } = useI18n()
-  if (a.usageLimit <= 0) {
-    return <span className="text-xs text-muted-foreground">{a.lastRefresh ? t('accounts.usage.none') : t('accounts.usage.notLoaded')}</span>
-  }
-  const pct = a.usagePercent * 100
-  return (
-    <div className="w-full min-w-28 space-y-1">
-      <div className="flex items-baseline justify-between gap-2 text-xs">
-        <span className="tabular font-medium">
-          {a.usageCurrent.toFixed(1)}
-          <span className="text-muted-foreground"> / {a.usageLimit.toFixed(0)}</span>
-        </span>
-        <span className={cn('tabular', pct >= 90 ? 'text-destructive' : 'text-muted-foreground')}>{pct.toFixed(1)}%</span>
-      </div>
-      <UsageBar fraction={a.usagePercent} />
-      <p className="text-[11px] text-muted-foreground">
-        <span className="tabular">{t('cost.left', { n: Math.max(0, a.usageLimit - a.usageCurrent).toFixed(1) })}</span>
-        {a.nextResetDate && <> · {t('accounts.usage.resets', { date: a.nextResetDate })}</>}
-      </p>
-    </div>
-  )
+  return [
+    (a.subscriptionType || a.subscriptionTitle) && planLabel(a, t),
+    authLabel(a, t),
+    a.region || 'us-east-1',
+    a.weight >= 2 && t('accounts.weight', { n: a.weight }),
+  ]
+    .filter(Boolean)
+    .join(' · ')
 }
 
-export function AttentionIcon() {
-  return <AlertTriangle className="size-3.5 text-warning" />
+/** Credits left, with the bar of the limit. `inline` puts both on one line. */
+export function CreditsLeft({ account: a, inline }: { account: Account; inline?: boolean }) {
+  const { t, lang } = useI18n()
+  const { used, limit, left } = creditTotals(a)
+  if (limit <= 0) {
+    return <span className="text-[13px] text-muted-foreground">{a.lastRefresh ? t('accounts.usage.none') : t('accounts.usage.notLoaded')}</span>
+  }
+  const tip = [
+    t('accounts.usage.used', { used: creditCount(a.usageCurrent), pct: (a.usagePercent * 100).toFixed(1) }),
+    a.nextResetDate && t('accounts.usage.resets', { date: calendarDay(a.nextResetDate, lang) }),
+    isTrialActive(a) &&
+      t('accounts.trial.tip', {
+        used: creditCount(a.trialUsageCurrent),
+        limit: creditCount(a.trialUsageLimit),
+        pct: Math.round(a.trialUsagePercent * 100),
+      }),
+  ]
+    .filter(Boolean)
+    .join(' · ')
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <div className={cn('w-full min-w-0', inline ? 'flex items-center gap-4' : 'space-y-2')}>
+          <div className="flex shrink-0 items-baseline gap-1.5 tabular">
+            <span className="text-sm font-medium">{creditCount(left)}</span>
+            <span className="truncate text-xs text-muted-foreground">
+              {t(inline ? 'accounts.usage.leftOf' : 'accounts.usage.of', { limit: creditCount(limit) })}
+            </span>
+          </div>
+          <Meter remaining value={(used / limit) * 100} label={t('accounts.col.credits')} className={cn(inline && 'flex-1')} />
+        </div>
+      </TooltipTrigger>
+      <TooltipContent>{tip}</TooltipContent>
+    </Tooltip>
+  )
 }

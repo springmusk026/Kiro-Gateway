@@ -47,6 +47,19 @@ export function restrictionsError(f: RestrictionsForm, t: (k: MessageKey) => str
   return null
 }
 
+type T = (k: MessageKey, vars?: Record<string, string | number>) => string
+
+/** What is restricted, in one line. */
+export function restrictionsSummary(f: RestrictionsForm, t: T, lang: string): string {
+  const [only] = f.allowedModels
+  const parts = [
+    f.allowedModels.length > 1 ? t('keysec.badgeModels', { n: f.allowedModels.length }) : only,
+    f.rpm && t('keysec.badgeRpm', { n: f.rpm }),
+    f.expires && t('keysec.badgeExpires', { date: new Date(fromDateInput(f.expiryDate) * 1000).toLocaleDateString(lang) }),
+  ].filter(Boolean)
+  return parts.join(', ') || t('keys.noRestrictions')
+}
+
 /** The wire fields for create / update. Empty values clear a restriction. */
 export function restrictionsBody(f: RestrictionsForm) {
   return {
@@ -74,16 +87,17 @@ function ModelPicker({ value, onChange }: { value: string[]; onChange: (v: strin
 
   return (
     <div className="space-y-2">
-      <Popover open={open} onOpenChange={setOpen}>
+      {/* Modal, so the list scrolls inside the dialog's own scroll lock. */}
+      <Popover modal open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
-          <Button type="button" variant="outline" role="combobox" aria-expanded={open} id="k-models" className="w-full justify-between font-normal">
+          <Button type="button" variant="outline" role="combobox" aria-expanded={open} id="k-models" className="w-full justify-between rounded-lg border-input bg-card px-3 font-normal hover:bg-card hover:text-foreground has-[>svg]:px-3">
             <span className={cn('truncate', value.length === 0 && 'text-muted-foreground')}>
               {value.length === 0 ? t('keysec.allModels') : t('keysec.modelsSelected', { n: value.length })}
             </span>
             <ChevronsUpDown className="opacity-50" />
           </Button>
         </PopoverTrigger>
-        <PopoverContent className="w-[--radix-popover-trigger-width] p-0" align="start">
+        <PopoverContent className="w-(--radix-popover-trigger-width) p-0" align="start">
           <Command>
             <CommandInput placeholder={t('keysec.searchModels')} value={search} onValueChange={setSearch} />
             <CommandList>
@@ -121,7 +135,7 @@ function ModelPicker({ value, onChange }: { value: string[]; onChange: (v: strin
               {id}
               <button
                 type="button"
-                className="rounded-sm p-0.5 hover:bg-foreground/10"
+                className="relative cursor-pointer rounded-full p-0.5 after:absolute after:-inset-2 hover:bg-foreground/10"
                 aria-label={t('keysec.removeModel', { model: id })}
                 onClick={() => toggle(id)}
               >
@@ -135,19 +149,20 @@ function ModelPicker({ value, onChange }: { value: string[]; onChange: (v: strin
   )
 }
 
-/** Restriction inputs, rendered as one block inside the key dialog. */
+/** Restriction inputs of the key dialog. */
 export function KeyRestrictionsFields({ value: f, onChange }: { value: RestrictionsForm; onChange: (v: RestrictionsForm) => void }) {
   const { t } = useI18n()
   const rpmErr = f.rpm !== '' && !/^\d+$/.test(f.rpm.trim())
+  const setExpires = (expires: boolean) =>
+    onChange({ ...f, expires, expiryDate: expires && !f.expiryDate ? toDateInput(Date.now() / 1000 + 30 * 86400) : f.expiryDate })
   return (
-    <fieldset className="grid gap-4 rounded-lg border p-3">
-      <legend className="px-1 text-sm font-medium">{t('keysec.title')}</legend>
+    <div className="space-y-5">
       <div className="space-y-2">
         <Label htmlFor="k-models">{t('keysec.allowedModels')}</Label>
         <ModelPicker value={f.allowedModels} onChange={(allowedModels) => onChange({ ...f, allowedModels })} />
-        <p className="text-xs text-muted-foreground">{t('keysec.allowedModelsHint')}</p>
+        <p className="text-xs leading-relaxed text-muted-foreground">{t('keysec.allowedModelsHint')}</p>
       </div>
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid items-start gap-x-3 gap-y-5 sm:grid-cols-2">
         <div className="space-y-2">
           <Label htmlFor="k-rpm">{t('keysec.rpm')}</Label>
           <Input
@@ -163,25 +178,18 @@ export function KeyRestrictionsFields({ value: f, onChange }: { value: Restricti
         </div>
         <div className="space-y-2">
           <div className="flex items-center justify-between gap-2">
-            <Label htmlFor="k-expiry" className="whitespace-nowrap">{t('keysec.expiry')}</Label>
-            <label className="flex items-center gap-1.5 whitespace-nowrap text-xs text-muted-foreground">
-              <Switch
-                checked={f.expires}
-                aria-label={t('keysec.expires')}
-                onCheckedChange={(v) => onChange({ ...f, expires: v, expiryDate: v && !f.expiryDate ? toDateInput(Date.now() / 1000 + 30 * 86400) : f.expiryDate })}
-              />
-              {t('keysec.expires')}
-            </label>
+            <Label htmlFor="k-expires">{t('keysec.expires')}</Label>
+            <Switch id="k-expires" className="-my-1" checked={f.expires} onCheckedChange={setExpires} />
           </div>
-          {f.expires ? (
-            <Input id="k-expiry" type="date" value={f.expiryDate} onChange={(e) => onChange({ ...f, expiryDate: e.target.value })} />
-          ) : (
-            <p id="k-expiry" className="flex h-9 items-center rounded-md border bg-muted/50 px-3 text-sm text-muted-foreground">
-              {t('keysec.never')}
-            </p>
-          )}
+          <Input
+            type={f.expires ? 'date' : 'text'}
+            aria-label={t('keysec.expiry')}
+            disabled={!f.expires}
+            value={f.expires ? f.expiryDate : t('keysec.never')}
+            onChange={(e) => onChange({ ...f, expiryDate: e.target.value })}
+          />
         </div>
       </div>
-    </fieldset>
+    </div>
   )
 }

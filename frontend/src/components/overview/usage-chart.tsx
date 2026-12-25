@@ -75,7 +75,7 @@ export function UsageChart({ range }: { range: OverviewRange }) {
       byTime.set(ts, {
         t: ts,
         label: '',
-        ok: Math.max(0, p.requests - p.errors),
+        ok: Math.max(0, p.requests - p.errors - p.cancelled),
         err: p.errors,
         input: p.inputTokens,
         output: p.outputTokens,
@@ -98,6 +98,8 @@ export function UsageChart({ range }: { range: OverviewRange }) {
     return rows
   }, [series.data, hours, bucket, lang])
 
+  const labels = useMemo(() => new Map(data.map((r) => [r.t, r.label])), [data])
+
   if (series.isLoading) return <Skeleton className="h-64 w-full" />
   const total = data.reduce((s, r) => s + r.ok + r.err, 0)
   if (!total) {
@@ -109,7 +111,9 @@ export function UsageChart({ range }: { range: OverviewRange }) {
         <BarChart data={data} margin={{ top: 8, right: 8, left: -20, bottom: 0 }} barCategoryGap="22%">
           <CartesianGrid vertical={false} stroke="var(--border)"  />
           <XAxis
-            dataKey="label"
+            /* Keyed by time: over 24 hours the first and last bucket share a label. */
+            dataKey="t"
+            tickFormatter={(ts: number) => labels.get(ts) ?? ''}
             tickLine={false}
             axisLine={false}
             minTickGap={24}

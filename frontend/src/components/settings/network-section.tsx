@@ -1,13 +1,13 @@
-import { Eye, EyeOff, Globe } from 'lucide-react'
 import { useMemo, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { useI18n } from '@/lib/i18n'
 import type { MessageKey } from '@/locales/en'
 import { useProxyConfig, useSaveProxy } from '@/lib/queries.settings'
-import { SectionCard, runSave, useDraft } from './section-card'
+import { PasswordInput } from './password-input'
+import { SectionCard, SettingRow, SettingRows, describedBy, focusFirst, runSave, useDraft } from './section-card'
 
 export type ProxyScheme = 'none' | 'http' | 'https' | 'socks5' | 'socks5h'
 export interface ProxyParts {
@@ -91,7 +91,6 @@ export function ProxyCard() {
 
   return (
     <SectionCard
-      icon={Globe}
       title={t('settings.proxy')}
       description={t('settings.proxyDesc')}
       loading={!draft}
@@ -106,24 +105,35 @@ export function ProxyCard() {
       }}
     >
       {draft && p && (
-        <div className="space-y-4">
+        <SettingRows>
           {draft.raw != null && (
-            <div className="space-y-2 rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm">
-              <p>{t('settings.proxyUnparsed')}</p>
-              <code className="block break-all font-mono text-xs">{draft.raw.replace(/:[^:@/]*@/, ':••••••@')}</code>
-              <Button type="button" size="sm" variant="outline" onClick={() => setDraft((d) => ({ ...d, raw: null }))}>
-                {t('settings.proxyReplace')}
-              </Button>
+            <div>
+              <div className="space-y-2.5 rounded-xl bg-warning-soft p-4 text-sm">
+                <p>{t('settings.proxyUnparsed')}</p>
+                <code className="block font-mono text-xs break-all">{draft.raw.replace(/:[^:@/]*@/, ':••••••@')}</code>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="bg-card"
+                  onClick={() => {
+                    // This button goes away with the notice; go on to the first field.
+                    flushSync(() => setDraft((d) => ({ ...d, raw: null })))
+                    focusFirst('px-type')
+                  }}
+                >
+                  {t('settings.proxyReplace')}
+                </Button>
+              </div>
             </div>
           )}
-          <div className="grid gap-4 sm:grid-cols-[180px_1fr_120px]">
-            <div className="space-y-2">
-              <Label htmlFor="px-type">{t('settings.proxyType')}</Label>
+          {draft.raw == null && (
+            <SettingRow field id="px-type" label={t('settings.proxyType')} hint={t('settings.proxyHint')}>
               <Select
                 value={p.type}
                 onValueChange={(v) =>
                   setDraft((d) => ({
-                    raw: null,
+                    ...d,
                     parts: {
                       ...d.parts,
                       type: v as ProxyScheme,
@@ -132,7 +142,7 @@ export function ProxyCard() {
                   }))
                 }
               >
-                <SelectTrigger id="px-type" className="w-full">
+                <SelectTrigger id="px-type" className="w-full" aria-describedby="px-type-hint">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -143,79 +153,67 @@ export function ProxyCard() {
                   ))}
                 </SelectContent>
               </Select>
-            </div>
-            {p.type !== 'none' && (
-              <>
-                <div className="space-y-2">
-                  <Label htmlFor="px-host">{t('settings.proxyHost')}</Label>
-                  <Input
-                    id="px-host"
-                    className="font-mono"
-                    placeholder="127.0.0.1"
-                    value={p.host}
-                    aria-invalid={!!(hostErr || hostBad)}
-                    onChange={(e) => set({ host: e.target.value })}
-                  />
-                  {(hostErr || hostBad) && <p className="text-xs text-destructive">{hostErr || hostBad}</p>}
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="px-port">{t('settings.proxyPort')}</Label>
-                  <Input
-                    id="px-port"
-                    className="font-mono tabular"
-                    inputMode="numeric"
-                    value={p.port}
-                    aria-invalid={!!portErr}
-                    onChange={(e) => set({ port: e.target.value.replace(/[^\d]/g, '') })}
-                  />
-                  {portErr && <p className="text-xs text-destructive">{portErr}</p>}
-                </div>
-              </>
-            )}
-          </div>
-          {p.type !== 'none' && (
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-2">
-                <Label htmlFor="px-user">
-                  {t('settings.proxyUser')} <span className="font-normal text-muted-foreground">({t('common.optional')})</span>
-                </Label>
-                <Input id="px-user" autoComplete="off" value={p.user} onChange={(e) => set({ user: e.target.value })} />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="px-pass">
-                  {t('settings.proxyPass')} <span className="font-normal text-muted-foreground">({t('common.optional')})</span>
-                </Label>
-                <div className="relative">
-                  <Input
-                    id="px-pass"
-                    type={showPass ? 'text' : 'password'}
-                    autoComplete="new-password"
-                    className="pr-10"
-                    value={p.pass}
-                    onChange={(e) => set({ pass: e.target.value })}
-                  />
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-sm"
-                    className="absolute right-0.5 top-1/2 -translate-y-1/2"
-                    onClick={() => setShowPass((v) => !v)}
-                    aria-label={showPass ? t('settings.hidePassword') : t('settings.showPassword')}
-                  >
-                    {showPass ? <EyeOff /> : <Eye />}
-                  </Button>
-                </div>
-              </div>
-            </div>
+            </SettingRow>
           )}
-          <div className="rounded-lg bg-muted/50 px-3 py-2 text-sm">
-            <span className="text-xs text-muted-foreground">{t('settings.proxyPreview')}: </span>
-            <code className="break-all font-mono text-[13px]">
+          {p.type !== 'none' && (
+            <>
+              <SettingRow field id="px-host" label={t('settings.proxyHost')} hint={t('settings.proxyHostHint')} error={hostErr || hostBad}>
+                <Input
+                  id="px-host"
+                  className="font-mono text-[13px]"
+                  placeholder="127.0.0.1"
+                  spellCheck={false}
+                  value={p.host}
+                  aria-invalid={!!(hostErr || hostBad)}
+                  aria-describedby={describedBy('px-host', hostErr || hostBad)}
+                  onChange={(e) => set({ host: e.target.value })}
+                />
+              </SettingRow>
+              <SettingRow
+                field
+                id="px-port"
+                label={t('settings.proxyPort')}
+                hint={portRequired ? t('settings.proxyPortHintSocks') : t('settings.proxyPortHint')}
+                error={portErr}
+              >
+                <Input
+                  id="px-port"
+                  className="w-28 font-mono text-[13px] tabular"
+                  inputMode="numeric"
+                  value={p.port}
+                  aria-invalid={!!portErr}
+                  aria-describedby={describedBy('px-port', portErr)}
+                  onChange={(e) => set({ port: e.target.value.replace(/[^\d]/g, '') })}
+                />
+              </SettingRow>
+              <SettingRow field id="px-user" label={t('settings.proxyUser')} hint={t('settings.proxyUserHint')}>
+                <Input
+                  id="px-user"
+                  autoComplete="off"
+                  value={p.user}
+                  aria-describedby="px-user-hint"
+                  onChange={(e) => set({ user: e.target.value })}
+                />
+              </SettingRow>
+              <SettingRow field id="px-pass" label={t('settings.proxyPass')}>
+                <PasswordInput
+                  id="px-pass"
+                  autoComplete="new-password"
+                  show={showPass}
+                  onShow={setShowPass}
+                  value={p.pass}
+                  onChange={(e) => set({ pass: e.target.value })}
+                />
+              </SettingRow>
+            </>
+          )}
+          <div className="grid gap-x-10 gap-y-1 sm:grid-cols-[minmax(0,1fr)_minmax(0,20rem)]">
+            <p className="text-sm font-medium">{t('settings.proxyPreview')}</p>
+            <code className="font-mono text-[13px] leading-5 break-all text-muted-foreground">
               {draft.raw != null ? t('settings.proxyKeep') : buildProxyURL(p, true) || t('settings.proxyDirect')}
             </code>
           </div>
-          <p className="text-xs text-muted-foreground">{t('settings.proxyHint')}</p>
-        </div>
+        </SettingRows>
       )}
     </SectionCard>
   )

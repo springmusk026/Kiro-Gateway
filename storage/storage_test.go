@@ -137,6 +137,8 @@ func TestRecorderWritesAsyncAndQueries(t *testing.T) {
 		status := "success"
 		if i%10 == 0 {
 			status = "error"
+		} else if i%100 == 1 {
+			status = "cancelled"
 		}
 		r.RecordRequest(&telemetry.RequestRecord{
 			ID: fmt.Sprintf("req-%04d", i), Time: now.Add(time.Duration(i) * time.Millisecond), Endpoint: "claude",
@@ -174,12 +176,14 @@ func TestRecorderWritesAsyncAndQueries(t *testing.T) {
 		t.Fatalf("usage by model: %+v", by)
 	}
 	series, _ := r.UsageSeries(ctx, now.Add(-time.Hour), time.Minute)
-	var total int64
+	var total, failed, cancelled int64
 	for _, p := range series {
 		total += p.Requests
+		failed += p.Errors
+		cancelled += p.Cancelled
 	}
-	if total != 1200 {
-		t.Fatalf("series total %d", total)
+	if total != 1200 || failed != 120 || cancelled != 12 {
+		t.Fatalf("series total %d, errors %d, cancelled %d", total, failed, cancelled)
 	}
 	audit, _ := r.QueryAudit(ctx, now.Add(-time.Hour), 10)
 	if len(audit) != 1 || audit[0].Action != "settings.update" {

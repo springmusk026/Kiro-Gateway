@@ -1,11 +1,11 @@
 import { ArrowLeft, FileJson, Loader2, Rows3, Upload } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { Meter } from '@/components/app/figure'
 import { Button } from '@/components/ui/button'
 import { useI18n } from '@/lib/i18n'
 import { authApi } from '@/lib/queries.accounts'
 import type { NewAccountRef } from '@/lib/types'
 import { credentialPayload, errorInfo, parseCredentialsInput } from '../lib'
-import { UsageBar } from '../account-bits'
 import { ImportResults, type ImportRow } from './results'
 import { FileTextarea, FlowFooter, type FlowProps } from './shared'
 
@@ -71,7 +71,7 @@ export function CredentialsFlow({ onBack, onAdded, onClose, onSuccess }: FlowPro
 
   const busy = !!progress
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       <FileTextarea
         id="cred-json"
         label={t('accounts.credentials.label')}
@@ -79,14 +79,14 @@ export function CredentialsFlow({ onBack, onAdded, onClose, onSuccess }: FlowPro
         onChange={setRaw}
         rows={8}
         accept=".json,.txt,application/json,text/plain"
-        placeholder={'{"refreshToken": "...", "clientId": "...", "clientSecret": "...", "authMethod": "idc"}\n\n— or —\n\nemail----password----refreshToken----clientId----clientSecret'}
+        placeholder={'{"refreshToken": "...", "clientId": "...", "clientSecret": "...", "authMethod": "idc"}\n\nor\n\nemail----password----refreshToken----clientId----clientSecret'}
         hint={t('accounts.credentials.hint')}
       />
       {raw.trim() && (
-        <div className="flex items-center gap-2 rounded-lg border bg-muted/30 px-3 py-2 text-sm animate-rise" aria-live="polite">
+        <div className="flex items-center gap-2 text-sm" aria-live="polite">
           {parsed.ok ? (
             <>
-              {parsed.format === 'json' ? <FileJson className="size-4 text-primary" /> : <Rows3 className="size-4 text-primary" />}
+              {parsed.format === 'json' ? <FileJson className="size-4 text-muted-foreground" /> : <Rows3 className="size-4 text-muted-foreground" />}
               <span>
                 {t(parsed.format === 'json' ? 'accounts.credentials.detectedJson' : 'accounts.credentials.detectedLines', {
                   n: parsed.items.length,
@@ -111,7 +111,7 @@ export function CredentialsFlow({ onBack, onAdded, onClose, onSuccess }: FlowPro
               {progress.done} / {progress.total}
             </span>
           </div>
-          <UsageBar fraction={progress.done / progress.total} className="[&>div]:bg-primary" />
+          <Meter value={(100 * progress.done) / progress.total} tone="primary" label={t('accounts.credentials.importing')} />
         </div>
       )}
       <FlowFooter>
@@ -127,7 +127,7 @@ export function CredentialsFlow({ onBack, onAdded, onClose, onSuccess }: FlowPro
         </Button>
         <Button onClick={submit} disabled={busy || !parsed.ok}>
           {busy ? <Loader2 className="animate-spin" /> : <Upload />}{' '}
-          {t('accounts.credentials.import', { n: parsed.ok ? parsed.items.length : 0 })}
+          {parsed.ok ? t('accounts.credentials.import', { n: parsed.items.length }) : t('accounts.add.import')}
         </Button>
       </FlowFooter>
     </div>

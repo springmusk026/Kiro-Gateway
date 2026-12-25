@@ -1,6 +1,6 @@
 import { getRouteApi, Link } from '@tanstack/react-router'
 import { ChartColumn, Database, RefreshCw, SearchX } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { EmptyState } from '@/components/app/empty-state'
 import { PageHeader } from '@/components/app/page-header'
 import { Button } from '@/components/ui/button'
@@ -10,21 +10,21 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { ApiError } from '@/lib/api'
 import { timeAgo } from '@/lib/format'
 import { useI18n } from '@/lib/i18n'
-import { pricesLoaded } from '@/lib/pricing'
 import { useAnalytics } from '@/lib/queries.analytics'
 import { useStorageInfo } from '@/lib/queries.history'
 import type { AnalyticsFilters } from '@/lib/types'
 import { cn } from '@/lib/utils'
-import { BreakdownCard } from './breakdown'
-import { AnalyticsCharts, useSeriesRows } from './charts'
-import { CacheStrip } from './cache'
-import { CostStrip } from './cost'
+import { BreakdownSection } from './breakdown'
+import { useSeriesRows } from './charts'
+import { CostSection } from './cost'
 import { ErrorsCard } from './errors-card'
+import { Comparable } from './delta'
 import { AnalyticsFilterBar } from './filters'
 import { Heatmap } from './heatmap'
-import { KpiGrid, KpiSkeleton, SecondaryStats } from './kpis'
+import { LeadPanel } from './lead'
 import { ANALYTICS_RANGES, FILTER_DIMS, readStoredRange, storeRange, type AnalyticsRange, type FilterDim } from './lib'
 import { SlowestCard } from './slowest'
+import { SpeedSection } from './speed'
 
 const route = getRouteApi('/_app/analytics')
 
@@ -38,15 +38,14 @@ const tz = (() => {
 
 function PageSkeleton() {
   return (
-    <>
-      <KpiSkeleton />
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        {Array.from({ length: 4 }).map((_, i) => (
-          <Skeleton key={i} className="h-[330px] rounded-xl" />
-        ))}
+    <div className="space-y-10">
+      <Skeleton className="h-[610px] rounded-2xl xl:h-[510px]" />
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
+        <Skeleton className="h-[340px] rounded-2xl" />
+        <Skeleton className="h-[340px] rounded-2xl" />
       </div>
-      <Skeleton className="h-96 rounded-xl" />
-    </>
+      <Skeleton className="h-96 rounded-2xl" />
+    </div>
   )
 }
 
@@ -85,7 +84,12 @@ export function AnalyticsPage() {
     setSearch({ range: r })
   }
   const onFilter = (dim: FilterDim, v: string | undefined) => setSearch({ [dim]: v })
-  const onClear = () => setSearch({ model: undefined, account: undefined, apiKey: undefined, endpoint: undefined })
+  const filterBar = useRef<HTMLDivElement>(null)
+  const onClear = () => {
+    // The button that was pressed goes away with the filters: hand its focus to the first select.
+    filterBar.current?.querySelector<HTMLElement>('[role="combobox"]')?.focus({ preventScroll: true })
+    setSearch({ model: undefined, account: undefined, apiKey: undefined, endpoint: undefined })
+  }
 
   const conflict = report.error instanceof ApiError && report.error.status === 409
   const header = (
@@ -96,12 +100,8 @@ export function AnalyticsPage() {
         data && (
           <Tooltip>
             <TooltipTrigger asChild>
-              <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={() => report.refetch()} aria-label={t('analytics.refresh')}>
-                {report.isFetching ? (
-                  <RefreshCw className="animate-spin" />
-                ) : (
-                  <span className="relative mx-0.5 size-2 rounded-full bg-success text-success animate-pulse-ring" />
-                )}
+              <Button variant="ghost" size="sm" className="-ml-3 font-normal text-muted-foreground sm:-mr-3 sm:ml-0" onClick={() => report.refetch()} aria-label={t('analytics.refresh')}>
+                <RefreshCw className={cn(report.isFetching && 'animate-spin')} />
                 <span className="tabular">{t('analytics.updated', { t: timeAgo(report.dataUpdatedAt / 1000, lang) })}</span>
               </Button>
             </TooltipTrigger>
@@ -132,8 +132,9 @@ export function AnalyticsPage() {
     )
   }
 
-  const filterBar = (
+  const bar = (
     <AnalyticsFilterBar
+      ref={filterBar}
       range={range}
       onRange={onRange}
       filters={filters}
@@ -181,26 +182,33 @@ export function AnalyticsPage() {
     )
   } else {
     body = (
-      <div className={cn('space-y-4 transition-opacity duration-300', report.isPlaceholderData && 'opacity-60')} aria-busy={report.isFetching}>
-        <KpiGrid s={data.summary} p={data.previous} hours={hours} range={range} />
-        <CostStrip report={data} />
-        <CacheStrip report={data} />
-        <SecondaryStats s={data.summary} p={data.previous} />
-        <AnalyticsCharts rows={rows} bucketSec={data.bucketSec} priced={pricesLoaded(data.pricing)} />
-        <BreakdownCard report={data} onFilter={(d, k) => onFilter(d, k)} />
-        <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-          <ErrorsCard errors={data.errors ?? []} total={data.summary.requests} />
+      <div className={cn('space-y-10 transition-opacity duration-300', report.isPlaceholderData && 'opacity-60')} aria-busy={report.isFetching}>
+        <Comparable value={data.previous.requests > 0}>
+          <LeadPanel
+            report={data}
+            rows={rows}
+            hours={hours}
+            range={range}
+            metric={search.metric ?? 'requests'}
+            onMetric={(m) => setSearch({ metric: m === 'requests' ? undefined : m })}
+          />
+          <SpeedSection report={data} rows={rows} />
+          <CostSection report={data} />
+          <BreakdownSection report={data} onFilter={onFilter} />
           <Heatmap cells={data.heatmap ?? []} tz={tz} />
-        </div>
-        <SlowestCard rows={data.slowest ?? []} />
+          <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+            <ErrorsCard errors={data.errors ?? []} total={data.summary.requests} />
+            <SlowestCard rows={data.slowest ?? []} />
+          </div>
+        </Comparable>
       </div>
     )
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {header}
-      {filterBar}
+      {bar}
       {body}
     </div>
   )

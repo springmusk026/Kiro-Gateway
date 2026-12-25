@@ -59,7 +59,7 @@ function Root() {
                 <Outlet />
               </ConfirmProvider>
             </AuthProvider>
-            <Toaster richColors closeButton position="bottom-right" />
+            <Toaster closeButton position="bottom-right" />
           </TooltipProvider>
         </I18nProvider>
       </ThemeProvider>

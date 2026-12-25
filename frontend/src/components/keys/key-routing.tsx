@@ -40,6 +40,21 @@ export function routingError(f: RoutingForm, t: (k: MessageKey) => string): stri
   return parseModelMap(f.modelMap) ? null : t('keyroute.mapError')
 }
 
+type T = (k: MessageKey, vars?: Record<string, string | number>) => string
+export const accountsLabel = (n: number, t: T) => (n === 1 ? t('keyroute.oneAccount') : t('keyroute.nAccounts', { n }))
+export const mappedLabel = (n: number, t: T) => (n === 1 ? t('keyroute.oneMapped') : t('keyroute.nMapped', { n }))
+
+/** What is routed differently, in one line. */
+export function routingSummary(f: RoutingForm, t: T): string {
+  const mapped = Object.keys(parseModelMap(f.modelMap) ?? {}).length
+  return [
+    f.accountIds.length ? accountsLabel(f.accountIds.length, t) : t('keyroute.allAccounts'),
+    mapped ? mappedLabel(mapped, t) : '',
+  ]
+    .filter(Boolean)
+    .join(', ')
+}
+
 /** The wire fields for create / update. Empty values clear a rule. */
 export function routingBody(f: RoutingForm) {
   return { accountIds: f.accountIds, modelMap: parseModelMap(f.modelMap) ?? {} }
@@ -54,25 +69,26 @@ export function KeyRoutingFields({ value, onChange }: { value: RoutingForm; onCh
   const mapErr = routingError(value, t)
 
   return (
-    <fieldset className="grid gap-3 rounded-lg border p-3">
-      <legend className="px-1 text-sm font-medium">{t('keyroute.title')}</legend>
-      <div className="space-y-2">
-        <Label>{t('keyroute.accounts')}</Label>
-        <div className="max-h-36 space-y-1.5 overflow-y-auto">
+    <div className="space-y-5">
+      <fieldset aria-describedby="k-accounts-hint">
+        <legend className="text-sm leading-none font-medium">{t('keyroute.accounts')}</legend>
+        <p id="k-accounts-hint" className="mt-2 text-xs leading-relaxed text-muted-foreground">
+          {t('keyroute.accountsHint')}
+        </p>
+        <div className="mt-2 max-h-48 divide-y overflow-y-auto border-y">
           {(accounts.data ?? []).map((a) => (
-            <label key={a.id} className="flex min-w-0 items-center gap-2 text-sm">
+            <label key={a.id} className="flex min-w-0 cursor-pointer items-center gap-3 py-2.5 text-sm">
               <Checkbox checked={selected.has(a.id)} onCheckedChange={(v) => toggle(a.id, v === true)} />
               <span className="truncate">{a.nickname || a.email || a.id}</span>
             </label>
           ))}
         </div>
-        <p className="text-xs text-muted-foreground">{t('keyroute.accountsHint')}</p>
-      </div>
+      </fieldset>
       <div className="space-y-2">
         <Label htmlFor="k-model-map">{t('keyroute.modelMap')}</Label>
         <Textarea
           id="k-model-map"
-          rows={2}
+          rows={3}
           className="font-mono text-[13px]"
           placeholder="gpt-4o = claude-sonnet-4.5"
           spellCheck={false}
@@ -82,6 +98,6 @@ export function KeyRoutingFields({ value, onChange }: { value: RoutingForm; onCh
         />
         <p className={mapErr ? 'text-xs text-destructive' : 'text-xs text-muted-foreground'}>{mapErr ?? t('keyroute.modelMapHint')}</p>
       </div>
-    </fieldset>
+    </div>
   )
 }

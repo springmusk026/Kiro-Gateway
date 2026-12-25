@@ -150,7 +150,7 @@ func (r *Recorder) UsageSeries(ctx context.Context, since time.Time, bucket time
 		bucket = time.Minute
 	}
 	rows, err := r.db.Pool.Query(ctx, `SELECT to_timestamp(floor(extract(epoch FROM ts) / $2) * $2) AS b,
-		count(*), count(*) FILTER (WHERE status = 'error'),
+		count(*), count(*) FILTER (WHERE status = 'error'), count(*) FILTER (WHERE status = 'cancelled'),
 		COALESCE(sum(input_tokens), 0), COALESCE(sum(output_tokens), 0), COALESCE(sum(cache_read_tokens), 0),
 		COALESCE(sum(credits), 0), COALESCE(avg(duration_ms) FILTER (WHERE status = 'success'), 0)
 		FROM kiro_request_logs WHERE ts >= $1 GROUP BY b ORDER BY b`, since, bucket.Seconds())
@@ -161,7 +161,7 @@ func (r *Recorder) UsageSeries(ctx context.Context, since time.Time, bucket time
 	out := []telemetry.UsagePoint{}
 	for rows.Next() {
 		var p telemetry.UsagePoint
-		if err := rows.Scan(&p.Time, &p.Requests, &p.Errors, &p.InputTokens, &p.OutputTokens, &p.CacheRead, &p.Credits, &p.AvgLatencyMs); err != nil {
+		if err := rows.Scan(&p.Time, &p.Requests, &p.Errors, &p.Cancelled, &p.InputTokens, &p.OutputTokens, &p.CacheRead, &p.Credits, &p.AvgLatencyMs); err != nil {
 			return nil, err
 		}
 		out = append(out, p)

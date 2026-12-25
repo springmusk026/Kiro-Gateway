@@ -7,7 +7,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { useI18n } from '@/lib/i18n'
 import { authApi } from '@/lib/queries.accounts'
 import { errorInfo, type ErrorInfo } from '../lib'
-import { ErrorCallout, FlowFooter, RegionField, UrlBox, type FlowProps } from './shared'
+import { ErrorCallout, FlowFooter, RegionField, Step, Steps, UrlBox, type FlowProps } from './shared'
 
 export function IamFlow({ onBack, onSuccess }: FlowProps) {
   const { t } = useI18n()
@@ -57,7 +57,7 @@ export function IamFlow({ onBack, onSuccess }: FlowProps) {
   if (!session) {
     return (
       <form
-        className="space-y-4"
+        className="space-y-5"
         onSubmit={(e) => {
           e.preventDefault()
           start()
@@ -70,7 +70,7 @@ export function IamFlow({ onBack, onSuccess }: FlowProps) {
             value={startUrl}
             onChange={(e) => setStartUrl(e.target.value)}
             placeholder="https://xxx.awsapps.com/start"
-            className="font-mono text-sm"
+            className="font-mono text-[13px]"
             autoFocus
           />
         </div>
@@ -90,26 +90,29 @@ export function IamFlow({ onBack, onSuccess }: FlowProps) {
 
   return (
     <form
-      className="space-y-4"
+      className="space-y-5"
       onSubmit={(e) => {
         e.preventDefault()
         complete()
       }}
     >
-      <UrlBox url={session.url} label={t('accounts.iam.loginUrl')} />
-      <p className="text-sm text-muted-foreground">{t('accounts.iam.instructions')}</p>
-      <div className="space-y-1.5">
-        <Label htmlFor="iam-cb">{t('accounts.iam.callbackUrl')}</Label>
-        <Textarea
-          id="iam-cb"
-          value={callback}
-          onChange={(e) => setCallback(e.target.value)}
-          placeholder="http://127.0.0.1/oauth/callback?code=...&state=..."
-          rows={3}
-          className="font-mono text-xs"
-          spellCheck={false}
-        />
-      </div>
+      <Steps>
+        <Step title={t('accounts.iam.stepOpen')}>
+          <UrlBox url={session.url} label={t('accounts.iam.loginUrl')} />
+        </Step>
+        <Step title={t('accounts.iam.stepCopy')} hint={t('accounts.iam.instructions')} />
+        <Step title={<Label htmlFor="iam-cb">{t('accounts.iam.callbackUrl')}</Label>}>
+          <Textarea
+            id="iam-cb"
+            value={callback}
+            onChange={(e) => setCallback(e.target.value)}
+            placeholder="http://127.0.0.1/oauth/callback?code=...&state=..."
+            rows={3}
+            className="font-mono text-[13px]"
+            spellCheck={false}
+          />
+        </Step>
+      </Steps>
       <ErrorCallout error={error} />
       <FlowFooter>
         <Button

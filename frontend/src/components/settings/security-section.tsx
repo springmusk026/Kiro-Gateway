@@ -1,19 +1,17 @@
-import { Link } from '@tanstack/react-router'
-import { AlertTriangle, Eye, EyeOff, KeyRound, LockKeyhole, ShieldCheck } from 'lucide-react'
+import { AlertTriangle, Check } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
-import { useConfirm } from '@/components/app/confirm'
+import { TextLink } from '@/components/app/text-link'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { withReauth } from '@/lib/api'
 import { useI18n } from '@/lib/i18n'
 import { useStatus } from '@/lib/queries'
 import { useApiKeys, useSaveSettings, useSettings } from '@/lib/queries.settings'
 import { cn } from '@/lib/utils'
-import { SectionCard, SettingRow, runSave, useDraft } from './section-card'
+import { PasswordInput } from './password-input'
+import { SectionCard, SettingRow, SettingRows, runSave, useDraft } from './section-card'
+import { useConfirm } from '@/components/app/confirm'
 
 export function ApiAccessCard() {
   const { t } = useI18n()
@@ -42,7 +40,6 @@ export function ApiAccessCard() {
 
   return (
     <SectionCard
-      icon={ShieldCheck}
       title={t('settings.apiAccess')}
       description={t('settings.apiAccessDesc')}
       loading={!draft}
@@ -50,35 +47,40 @@ export function ApiAccessCard() {
       saving={save.isPending}
       onSave={onSave}
       onReset={reset}
-      footerExtra={
-        <Link to="/keys" className="text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
-          {t('settings.manageKeys', { n: enabledKeys })}
-        </Link>
-      }
     >
       {draft && (
-        <div className="space-y-4">
+        <div className="space-y-5">
           {status.data?.apiOpen && !draft.requireApiKey && (
-            <Alert className="border-warning/40 bg-warning/10">
-              <AlertTriangle className="text-warning" />
-              <AlertTitle>{t('settings.apiOpenTitle')}</AlertTitle>
-              <AlertDescription>{t('settings.apiOpenBody')}</AlertDescription>
+            <Alert className="border-transparent bg-warning-soft">
+              <AlertTriangle className="!text-warning" />
+              <AlertTitle className="line-clamp-none">{t('settings.apiOpenTitle')}</AlertTitle>
+              <AlertDescription className="text-foreground/85">{t('settings.apiOpenBody')}</AlertDescription>
             </Alert>
           )}
-          <SettingRow
-            id="require-key"
-            label={t('settings.requireApiKey')}
-            hint={draft.requireApiKey ? t('settings.requireOnHint') : t('settings.requireOffHint')}
-          >
-            <Switch
+          <SettingRows>
+            <SettingRow
               id="require-key"
-              checked={draft.requireApiKey}
-              onCheckedChange={(v) => setDraft((d) => ({ ...d, requireApiKey: v }))}
-            />
-          </SettingRow>
-          <p className="rounded-lg bg-muted/50 px-3 py-2 font-mono text-xs text-muted-foreground">
-            Authorization: Bearer &lt;key&gt; · x-api-key: &lt;key&gt;
-          </p>
+              label={t('settings.requireApiKey')}
+              hint={draft.requireApiKey ? t('settings.requireOnHint') : t('settings.requireOffHint')}
+            >
+              <Switch
+                id="require-key"
+                aria-describedby="require-key-hint"
+                checked={draft.requireApiKey}
+                onCheckedChange={(v) => setDraft((d) => ({ ...d, requireApiKey: v }))}
+              />
+            </SettingRow>
+            <div className="flex flex-wrap items-start justify-between gap-x-10 gap-y-3 sm:flex-nowrap">
+              <div className="min-w-0">
+                <p className="text-sm font-medium">{t('settings.keyHeaders')}</p>
+                <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">
+                  <code className="font-mono text-xs whitespace-nowrap text-foreground">Authorization: Bearer &lt;key&gt;</code> {t('settings.keyHeadersOr')}{' '}
+                  <code className="font-mono text-xs whitespace-nowrap text-foreground">x-api-key: &lt;key&gt;</code>
+                </p>
+              </div>
+              <TextLink to="/keys" className="shrink-0">{t('settings.manageKeys', { n: enabledKeys })}</TextLink>
+            </div>
+          </SettingRows>
         </div>
       )}
     </SectionCard>
@@ -90,6 +92,7 @@ function strength(pw: string): 0 | 1 | 2 | 3 | 4 {
   let s = 0
   if (pw.length >= 8) s++
   if (pw.length >= 14) s++
+  if (pw.length >= 20) s++
   const classes = [/[a-z]/, /[A-Z]/, /\d/, /[^A-Za-z0-9]/].filter((r) => r.test(pw)).length
   if (classes >= 3) s++
   if (classes === 4 && pw.length >= 12) s++
@@ -102,12 +105,14 @@ export function PasswordCard() {
   const save = useSaveSettings()
   const [pw, setPw] = useState('')
   const [confirmPw, setConfirmPw] = useState('')
+  const [confirmDone, setConfirmDone] = useState(false)
   const [show, setShow] = useState(false)
   const [serverError, setServerError] = useState<string | null>(null)
   const s = strength(pw)
   const tooShort = pw.length > 0 && pw.trim().length < 8
   const isDefault = pw === 'changeme'
-  const mismatch = confirmPw.length > 0 && pw !== confirmPw
+  // Not a mistake while the repeat is still being typed.
+  const mismatch = confirmPw.length > 0 && (confirmPw.length >= pw.length || confirmDone) && pw !== confirmPw
   const valid = pw.length > 0 && !tooShort && !isDefault && pw === confirmPw
   const labels = ['', t('settings.pwWeak'), t('settings.pwFair'), t('settings.pwGood'), t('settings.pwStrong')]
 
@@ -125,14 +130,22 @@ export function PasswordCard() {
     toast.success(t('settings.pwChanged'))
   }
 
+  const hint = isDefault
+    ? t('settings.pwDefault')
+    : pw && tooShort
+      ? t('settings.pwMore', { n: 8 - pw.trim().length })
+      : pw
+        ? t('settings.pwStrength', { level: labels[s] })
+        : t('settings.pwMin')
+
   return (
     <SectionCard
-      icon={LockKeyhole}
       title={t('settings.password')}
       description={t('settings.passwordDesc')}
       dirty={pw.length > 0 || confirmPw.length > 0}
       saving={save.isPending}
       saveDisabled={!valid}
+      saveBlocked={pw && !tooShort && !isDefault ? t('settings.pwRepeat') : t('settings.pwIncomplete')}
       onSave={onSave}
       onReset={() => {
         setPw('')
@@ -142,73 +155,69 @@ export function PasswordCard() {
       error={serverError}
     >
       <form
-        className="grid gap-4 sm:grid-cols-2"
         onSubmit={(e) => {
           e.preventDefault()
           if (valid) onSave()
         }}
       >
         <input type="text" name="username" autoComplete="username" value="admin" readOnly hidden />
-        <div className="space-y-2">
-          <Label htmlFor="new-pw">{t('settings.newPassword')}</Label>
-          <div className="relative">
-            <Input
+        <SettingRows>
+          <SettingRow field id="new-pw" label={t('settings.newPassword')} hint={t('settings.pwHint')}>
+            <PasswordInput
               id="new-pw"
-              type={show ? 'text' : 'password'}
               autoComplete="new-password"
+              show={show}
+              onShow={setShow}
               value={pw}
               onChange={(e) => {
                 setPw(e.target.value)
                 setServerError(null)
               }}
-              aria-invalid={tooShort || isDefault}
-              className="pr-10"
+              aria-invalid={isDefault}
+              aria-describedby="new-pw-feedback"
             />
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              className="absolute right-0.5 top-1/2 size-8 -translate-y-1/2"
-              onClick={() => setShow((v) => !v)}
-              aria-label={show ? t('settings.hidePassword') : t('settings.showPassword')}
-            >
-              {show ? <EyeOff /> : <Eye />}
-            </Button>
-          </div>
-          <div className="flex items-center gap-2">
-            <div className="flex flex-1 gap-1" aria-hidden>
-              {[1, 2, 3, 4].map((i) => (
-                <span
-                  key={i}
-                  className={cn(
-                    'h-1 flex-1 rounded-full bg-muted transition-colors',
-                    s >= i && (s <= 1 ? 'bg-destructive' : s === 2 ? 'bg-warning' : 'bg-success'),
-                  )}
-                />
-              ))}
+            <div className="mt-2.5 flex items-center gap-3">
+              <p id="new-pw-feedback" aria-live="polite" className={cn('flex-1 text-[13px] text-muted-foreground', isDefault && 'text-destructive')}>
+                {hint}
+              </p>
+              {pw && (
+                <div className="flex w-20 gap-1" aria-hidden>
+                  {[1, 2, 3, 4].map((i) => (
+                    <span
+                      key={i}
+                      className={cn('h-1.5 flex-1 rounded-full bg-tile-strong transition-colors', s >= i && (s <= 2 ? 'bg-warning-fill' : 'bg-success-fill'))}
+                    />
+                  ))}
+                </div>
+              )}
             </div>
-            <span className="w-14 text-right text-xs text-muted-foreground">{labels[s]}</span>
-          </div>
-          {(tooShort || isDefault) && (
-            <p className="text-xs text-destructive">{isDefault ? t('settings.pwDefault') : t('settings.pwMin')}</p>
-          )}
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="confirm-pw">{t('settings.confirmPassword')}</Label>
-          <Input
-            id="confirm-pw"
-            type={show ? 'text' : 'password'}
-            autoComplete="new-password"
-            value={confirmPw}
-            onChange={(e) => setConfirmPw(e.target.value)}
-            aria-invalid={mismatch}
-          />
-          {mismatch && <p className="text-xs text-destructive">{t('settings.pwMismatch')}</p>}
-        </div>
-        <p className="flex items-start gap-2 text-xs text-muted-foreground sm:col-span-2">
-          <KeyRound className="mt-0.5 size-3.5 shrink-0" />
-          {t('settings.pwEnvNote')}
-        </p>
+          </SettingRow>
+          <SettingRow field id="confirm-pw" label={t('settings.confirmPassword')} hint={t('settings.pwEnvNote')}>
+            <PasswordInput
+              id="confirm-pw"
+              autoComplete="new-password"
+              show={show}
+              value={confirmPw}
+              onChange={(e) => setConfirmPw(e.target.value)}
+              onFocus={() => setConfirmDone(false)}
+              onBlur={() => setConfirmDone(true)}
+              aria-invalid={mismatch}
+              aria-describedby="confirm-pw-feedback"
+            />
+            <p id="confirm-pw-feedback" aria-live="polite" className={cn('mt-2.5 text-[13px] empty:mt-0', mismatch ? 'text-destructive' : 'text-success')}>
+              {mismatch ? (
+                t('settings.pwMismatch')
+              ) : valid ? (
+                <span className="inline-flex items-center gap-1.5">
+                  <Check aria-hidden className="size-4" />
+                  {t('settings.pwMatch')}
+                </span>
+              ) : null}
+            </p>
+          </SettingRow>
+        </SettingRows>
+        {/* Enter submits the form; the visible Save is in the card's save bar. */}
+        <button type="submit" hidden tabIndex={-1} />
       </form>
     </SectionCard>
   )

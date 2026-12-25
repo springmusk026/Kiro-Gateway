@@ -51,6 +51,7 @@ function useHeadline(db: boolean, avgLatency: number) {
       return {
         requests: status.totalRequests,
         errors: status.failedRequests,
+        cancelled: 0,
         tokens: status.totalTokens,
         credits: status.totalCredits,
         latency: avgLatency,
@@ -58,11 +59,12 @@ function useHeadline(db: boolean, avgLatency: number) {
       }
     }
     if (!points) return null
-    const sum = { requests: 0, errors: 0, tokens: 0, credits: 0, latency: 0, ok: 0 }
+    const sum = { requests: 0, errors: 0, cancelled: 0, tokens: 0, credits: 0, latency: 0, ok: 0 }
     for (const p of points) {
-      const ok = p.requests - p.errors
+      const ok = p.requests - p.errors - p.cancelled
       sum.requests += p.requests
       sum.errors += p.errors
+      sum.cancelled += p.cancelled
       sum.tokens += p.inputTokens + p.outputTokens
       sum.credits += p.credits
       sum.latency += p.avgLatencyMs * ok
@@ -99,7 +101,9 @@ function OverviewPage() {
   const sample = catalog?.models.find((m) => m.enabled && m.id.includes('sonnet'))?.id ?? 'claude-sonnet-4.5'
   const snippet = `export ANTHROPIC_BASE_URL=${origin}\nexport ANTHROPIC_AUTH_TOKEN=<your-api-key>\nexport ANTHROPIC_MODEL=${sample}\nclaude`
 
-  const rate = now?.requests ? (100 * (now.requests - now.errors)) / now.requests : null
+  // Requests the client gave up on say nothing about the gateway.
+  const settled = now ? now.requests - now.cancelled : 0
+  const rate = now && settled > 0 ? (100 * (settled - now.errors)) / settled : null
   const rateTone: Tone = rate === null ? 'default' : rate < 90 ? 'danger' : rate < 95 ? 'warning' : 'default'
 
   return (
@@ -128,7 +132,7 @@ function OverviewPage() {
               )}
             </Button>
             <Button asChild variant="outline" className={fieldButton.glass}>
-              <Link to="/keys">
+              <Link to="/keys" hash="connect">
                 <Plug />
                 {t('overview.connect')}
               </Link>
@@ -148,7 +152,7 @@ function OverviewPage() {
                 label={db ? t('overview.requestsDay') : t('overview.requestsAll')}
                 value={now.requests.toLocaleString()}
               />
-              <SpecGrid className="flex-1 grid-cols-2 border-border sm:grid-cols-5 lg:border-l lg:pl-8">
+              <SpecGrid className="flex-1 grid-cols-2 border-border sm:grid-cols-[repeat(5,auto)] sm:gap-x-4 lg:border-l lg:pl-8">
                 <Spec label={t('overview.successRate')} tone={rateTone}>
                   {rate === null ? '—' : rate.toFixed(1) + '%'}
                 </Spec>
@@ -226,7 +230,7 @@ function OverviewPage() {
             <p className="mt-1.5 text-sm text-muted-foreground">{t('overview.quickStartHint')}</p>
           </div>
           <CodeBlock code={snippet} />
-          <TextLink to="/keys">{t('overview.otherClients')}</TextLink>
+          <TextLink to="/keys" hash="connect">{t('overview.otherClients')}</TextLink>
         </Tile>
       </div>
     </div>

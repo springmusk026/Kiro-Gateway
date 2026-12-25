@@ -1,7 +1,8 @@
-import { AlertCircle, ExternalLink, FileUp, Lightbulb } from 'lucide-react'
+import { AlertCircle, ExternalLink, FileUp } from 'lucide-react'
 import { useRef, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import { CopyButton } from '@/components/app/copy-button'
+import { Tile } from '@/components/app/figure'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -9,7 +10,6 @@ import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { useI18n } from '@/lib/i18n'
 import type { NewAccountRef } from '@/lib/types'
-import { cn } from '@/lib/utils'
 import { REGIONS, type ErrorInfo } from '../lib'
 
 export interface FlowProps {
@@ -27,7 +27,7 @@ export function ErrorCallout({ error, className }: { error: ErrorInfo | null; cl
   const { t } = useI18n()
   if (!error) return null
   return (
-    <Alert variant="destructive" className={cn('animate-rise', className)}>
+    <Alert variant="destructive" className={className}>
       <AlertCircle />
       <AlertTitle>{error.status === 409 ? t('accounts.add.duplicate') : t('accounts.add.failed')}</AlertTitle>
       <AlertDescription className="space-y-2">
@@ -36,9 +36,9 @@ export function ErrorCallout({ error, className }: { error: ErrorInfo | null; cl
         {error.rotatedRefreshToken && (
           <div className="w-full space-y-1">
             <p className="text-xs text-foreground/80">{t('accounts.add.rotatedToken')}</p>
-            <div className="flex items-center gap-1 rounded-md border bg-background py-1 pl-2 pr-1 text-foreground">
-              <code className="min-w-0 flex-1 truncate font-mono text-[11px]">{error.rotatedRefreshToken}</code>
-              <CopyButton value={error.rotatedRefreshToken} className="size-7" />
+            <div className="flex items-center gap-1 rounded-lg border bg-card py-1 pl-3 pr-1 text-foreground">
+              <code className="min-w-0 flex-1 truncate font-mono text-xs">{error.rotatedRefreshToken}</code>
+              <CopyButton value={error.rotatedRefreshToken} />
             </div>
           </div>
         )}
@@ -47,23 +47,44 @@ export function ErrorCallout({ error, className }: { error: ErrorInfo | null; cl
   )
 }
 
-export function UrlBox({ url, label }: { url: string; label: string }) {
+/** A link to open in the browser, or to copy into another one. */
+export function UrlBox({ url, label, primary }: { url: string; label: string; primary?: boolean }) {
   const { t } = useI18n()
   return (
-    <div className="space-y-1.5">
-      <Label>{label}</Label>
-      <div className="flex items-center gap-1 rounded-lg border bg-muted/40 py-1 pl-3 pr-1">
-        <code className="min-w-0 flex-1 truncate font-mono text-xs" title={url}>
-          {url}
-        </code>
-        <CopyButton value={url} />
-        <Button size="sm" asChild>
-          <a href={url} target="_blank" rel="noopener noreferrer">
-            <ExternalLink /> {t('accounts.add.open')}
-          </a>
-        </Button>
-      </div>
+    <div className="flex items-center gap-1 rounded-xl border bg-card py-1.5 pl-3.5 pr-1.5">
+      <code className="min-w-0 flex-1 truncate font-mono text-xs" title={url} aria-label={label}>
+        {url}
+      </code>
+      <CopyButton value={url} />
+      <Button size="sm" variant={primary ? 'default' : 'outline'} asChild>
+        <a href={url} target="_blank" rel="noopener noreferrer">
+          <ExternalLink /> {t('accounts.add.open')}
+        </a>
+      </Button>
     </div>
+  )
+}
+
+/** Numbered instructions, one thing to do per step. */
+export function Steps({ children }: { children: ReactNode }) {
+  return <ol className="space-y-6 [counter-reset:step]">{children}</ol>
+}
+
+export function Step({ title, hint, children }: { title: ReactNode; hint?: ReactNode; children?: ReactNode }) {
+  return (
+    <li className="flex gap-4 [counter-increment:step]">
+      <span
+        aria-hidden
+        className="grid size-6 shrink-0 place-items-center rounded-full bg-tile-strong text-xs font-medium tabular before:content-[counter(step)]"
+      />
+      <div className="min-w-0 flex-1 space-y-2.5 pt-0.5">
+        <div>
+          <p className="text-sm font-medium">{title}</p>
+          {hint && <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">{hint}</p>}
+        </div>
+        {children}
+      </div>
+    </li>
   )
 }
 
@@ -114,7 +135,7 @@ export function FileTextarea({
           {label}
           {required && <span className="text-destructive">*</span>}
         </Label>
-        <Button type="button" size="xs" variant="outline" onClick={() => fileRef.current?.click()}>
+        <Button type="button" size="sm" variant="ghost" className="-my-1 -mr-2" onClick={() => fileRef.current?.click()}>
           <FileUp /> {t('accounts.add.upload')}
         </Button>
         <input
@@ -141,7 +162,7 @@ export function FileTextarea({
         placeholder={placeholder}
         rows={rows}
         spellCheck={false}
-        className="max-h-64 font-mono text-xs"
+        className="max-h-64 font-mono text-[13px]"
       />
       {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
     </div>
@@ -150,23 +171,21 @@ export function FileTextarea({
 
 export function HelpSteps({ title, steps }: { title: string; steps: ReactNode[] }) {
   return (
-    <div className="rounded-lg border border-info/25 bg-info/5 p-3 text-sm">
-      <p className="flex items-center gap-1.5 font-medium text-info">
-        <Lightbulb className="size-4" /> {title}
-      </p>
-      <ol className="mt-1.5 list-decimal space-y-1 pl-5 text-muted-foreground">
+    <Tile className="p-4 text-[13px] dark:bg-tile-strong">
+      <p className="font-medium">{title}</p>
+      <ol className="mt-2 list-decimal space-y-1.5 pl-5 leading-relaxed text-muted-foreground marker:tabular">
         {steps.map((s, i) => (
           <li key={i}>{s}</li>
         ))}
       </ol>
-    </div>
+    </Tile>
   )
 }
 
 export function Code({ children }: { children: ReactNode }) {
-  return <code className="rounded bg-muted px-1 py-0.5 font-mono text-[12px] text-foreground">{children}</code>
+  return <code className="rounded bg-tile-strong px-1 py-0.5 font-mono text-xs break-all text-foreground">{children}</code>
 }
 
 export function FlowFooter({ children }: { children: ReactNode }) {
-  return <div className="flex flex-col-reverse gap-2 border-t pt-4 sm:flex-row sm:justify-end">{children}</div>
+  return <div className="flex items-center justify-between gap-2 pt-2 [&>:only-child]:ml-auto">{children}</div>
 }

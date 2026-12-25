@@ -1,20 +1,59 @@
 import { useCallback, useSyncExternalStore } from 'react'
 import { ApiError } from '@/lib/api'
 import type { ExportAccount } from '@/lib/queries.accounts'
+import type { PoolUsage } from '@/lib/queries.cost'
 import type { Account, AccountFull, CredentialImport } from '@/lib/types'
 import type { TFn } from '@/lib/i18n'
 import type { MessageKey } from '@/locales/en'
 
 /* ---------- health ---------- */
 
-export type Health = 'banned' | 'suspended' | 'sysDisabled' | 'disabled' | 'noToken' | 'expired' | 'quota' | 'healthy'
+/** An account with what the console knows on top of the gateway's own record. */
+export interface PoolAccount extends Account {
+  /** Why its last refresh failed, while no later one has succeeded. */
+  refreshError?: string
+  /** The gateway setting that keeps every account in rotation past its limit. */
+  keepOverLimit?: boolean
+}
+
+export type Health =
+  | 'banned'
+  | 'suspended'
+  | 'sysDisabled'
+  | 'disabled'
+  | 'noToken'
+  | 'quota'
+  | 'refreshFailed'
+  | 'overages'
+  | 'nearLimit'
+  | 'expired'
+  | 'healthy'
+
+/** Share of the period limit from which an account is about to stop serving. */
+export const NEAR_LIMIT = 0.95
 
 export const isBanned = (a: Account) => !!a.banStatus && a.banStatus !== 'ACTIVE'
 export const isExpired = (a: Account) => !!a.expiresAt && a.expiresAt < Date.now() / 1000
 export const isOverQuota = (a: Account) => a.usageLimit > 0 && a.usagePercent >= 1
 
-/** The single most important state of an account, used for the dot and sorting. */
-export function health(a: Account): Health {
+/** Error share from which the count is worth a warning. */
+export const ERROR_SHARE = 0.05
+
+/** Mirrors trialActive in pool/usage_routing.go. */
+export const isTrialActive = (a: Account) =>
+  a.trialUsageLimit > 0 &&
+  !['EXPIRED', 'NONE'].includes((a.trialStatus || '').trim().toUpperCase()) &&
+  (!a.trialExpiresAt || a.trialExpiresAt > Date.now() / 1000)
+/** Mirrors isQuotaBlocked in pool/account.go: these accounts go on serving past their limit. */
+const servesPastLimit = (a: PoolAccount) => !!a.keepOverLimit || (a.overageStatus || '').toUpperCase() === 'ENABLED'
+const isNearLimit = (a: PoolAccount) =>
+  a.usageLimit > 0 &&
+  a.usagePercent >= NEAR_LIMIT &&
+  !servesPastLimit(a) &&
+  !(isTrialActive(a) && a.trialUsagePercent < NEAR_LIMIT)
+
+/** The single most important state of an account, used for the status and sorting. */
+export function health(a: PoolAccount): Health {
   if (isBanned(a)) {
     if (a.banStatus === 'SUSPENDED') return 'suspended'
     if (a.banStatus === 'BANNED') return 'banned'
@@ -22,23 +61,46 @@ export function health(a: Account): Health {
   }
   if (!a.enabled) return 'disabled'
   if (!a.hasToken) return 'noToken'
-  if (isOverQuota(a)) return 'quota'
+  if (isOverQuota(a) && !servesPastLimit(a)) return 'quota'
+  if (a.refreshError) return 'refreshFailed'
+  if (isOverQuota(a)) return 'overages'
+  if (isNearLimit(a)) return 'nearLimit'
   if (isExpired(a)) return 'expired'
   return 'healthy'
 }
 
+const SERVING: Health[] = ['healthy', 'expired', 'nearLimit', 'overages', 'refreshFailed']
+const PROBLEMS: Health[] = ['banned', 'suspended', 'sysDisabled', 'noToken', 'quota', 'refreshFailed', 'nearLimit']
+
 /** Can the router send traffic to it right now? (expired access tokens refresh on demand) */
-export const isAvailable = (a: Account) => {
-  const h = health(a)
-  return h === 'healthy' || h === 'expired'
-}
-export const needsAttention = (a: Account) => {
-  const h = health(a)
-  return h === 'banned' || h === 'suspended' || h === 'sysDisabled' || h === 'noToken' || h === 'quota'
+export const isAvailable = (a: PoolAccount) => SERVING.includes(health(a))
+/** Someone has to act on it: counted in "Need attention", tinted in the list. */
+export const needsAttention = (a: PoolAccount) => PROBLEMS.includes(health(a))
+
+export const canUseOverages = (a: Account) => !a.overageCapability || a.overageCapability === 'OVERAGE_CAPABLE'
+
+/** What an operator can do about the state of an account, offered on its row. */
+export type Fix = 'reenable' | 'overages' | 'refresh'
+export function fixFor(a: PoolAccount): Fix | null {
+  switch (health(a)) {
+    case 'banned':
+    case 'suspended':
+    case 'sysDisabled':
+      return 'reenable'
+    case 'noToken':
+    case 'refreshFailed':
+      return 'refresh'
+    case 'quota':
+    case 'nearLimit':
+      // Without overages only the next period brings credits back.
+      return canUseOverages(a) ? 'overages' : null
+    default:
+      return null
+  }
 }
 
 export type StatusFilter = 'all' | 'enabled' | 'disabled' | 'banned' | 'available' | 'attention'
-export function matchesStatus(a: Account, f: StatusFilter) {
+export function matchesStatus(a: PoolAccount, f: StatusFilter) {
   switch (f) {
     case 'all':
       return true
@@ -61,15 +123,18 @@ const healthRank: Record<Health, number> = {
   suspended: 0,
   sysDisabled: 1,
   noToken: 2,
+  refreshFailed: 2,
   quota: 3,
-  expired: 4,
-  disabled: 5,
-  healthy: 6,
+  nearLimit: 4,
+  overages: 5,
+  expired: 6,
+  disabled: 7,
+  healthy: 8,
 }
-export function sortAccounts(list: Account[], key: SortKey): Account[] {
+export function sortAccounts(list: PoolAccount[], key: SortKey): PoolAccount[] {
   if (key === 'default') return list
   const s = list.slice()
-  const by = <T,>(f: (a: Account) => T, dir: 1 | -1) =>
+  const by = <T,>(f: (a: PoolAccount) => T, dir: 1 | -1) =>
     s.sort((a, b) => {
       const x = f(a) as unknown as number | string
       const y = f(b) as unknown as number | string
@@ -99,6 +164,49 @@ export function matchesSearch(a: Account, q: string) {
   return [a.email, a.nickname, a.id, a.provider, a.authMethod, a.region, a.subscriptionTitle, a.subscriptionType].some(
     (v) => v && v.toLowerCase().includes(s),
   )
+}
+
+/* ---------- usage ---------- */
+
+/** Credits of the period. A running trial adds to both sides, as in AccountUsage (pool/usage_routing.go). */
+export function creditTotals(a: Account) {
+  const trial = isTrialActive(a)
+  const used = a.usageCurrent + (trial ? a.trialUsageCurrent : 0)
+  const limit = a.usageLimit + (trial ? a.trialUsageLimit : 0)
+  return { used, limit, left: Math.max(0, limit - used) }
+}
+
+export type PoolTotals = Pick<PoolUsage, 'withLimit' | 'used' | 'limit' | 'remaining' | 'ratio' | 'nextResetDay'>
+
+/**
+ * Pool totals from the loaded accounts, the same sum the gateway reports in
+ * /budgets minus its local estimate. Shown until that answer has caught up.
+ */
+export function poolTotals(accounts: Account[]): PoolTotals {
+  const out: PoolTotals = { withLimit: 0, used: 0, limit: 0, remaining: 0, ratio: 0, nextResetDay: '' }
+  for (const a of accounts) {
+    if (!a.enabled || isBanned(a)) continue
+    const { used, limit, left } = creditTotals(a)
+    if (limit <= 0) continue
+    out.withLimit++
+    out.used += used
+    out.limit += limit
+    out.remaining += left
+    if (a.nextResetDate && (!out.nextResetDay || a.nextResetDate < out.nextResetDay)) out.nextResetDay = a.nextResetDate
+  }
+  if (out.limit > 0) out.ratio = out.used / out.limit
+  return out
+}
+
+/** Whole credits from 100 up, one decimal below. */
+export const creditCount = (n: number) =>
+  n.toLocaleString(undefined, { maximumFractionDigits: Math.abs(n) >= 100 ? 0 : 1 })
+
+/** "2027-01-01" in the reader's language. Anything else is returned as it came. */
+export function calendarDay(s: string, lang: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s)
+  if (!m) return s
+  return new Date(+m[1], +m[2] - 1, +m[3]).toLocaleDateString(lang, { dateStyle: 'medium' })
 }
 
 /* ---------- labels ---------- */
@@ -142,6 +250,13 @@ export function planTier(a: Pick<Account, 'subscriptionType'>): PlanTier {
   if (s.includes('PRO')) return 'pro'
   if (s.includes('FREE')) return 'free'
   return 'other'
+}
+
+/** "Power", "Pro+", or whatever title Kiro reports for a plan we do not know. */
+export function planLabel(a: Pick<Account, 'subscriptionType' | 'subscriptionTitle'>, t: TFn): string {
+  const tier = planTier(a)
+  if (tier !== 'other') return t(`accounts.plan.${tier}`)
+  return a.subscriptionTitle || a.subscriptionType || t('accounts.plan.unknown')
 }
 
 export const isApiKeyAccount = (a: Pick<Account, 'authMethod'>) => {

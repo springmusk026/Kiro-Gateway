@@ -52,7 +52,7 @@ export function SsoTokenFlow({ onBack, onAdded, onClose, onSuccess }: FlowProps)
   if (rows) return <ImportResults rows={rows} onClose={onClose} onAgain={() => setRows(null)} />
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       <HelpSteps
         title={t('accounts.sso.howTo')}
         steps={[
@@ -77,7 +77,7 @@ export function SsoTokenFlow({ onBack, onAdded, onClose, onSuccess }: FlowProps)
           rows={5}
           spellCheck={false}
           placeholder={t('accounts.sso.placeholder')}
-          className="max-h-64 font-mono text-xs"
+          className="max-h-64 font-mono text-[13px]"
         />
         <p className="text-xs text-muted-foreground">{t('accounts.sso.bulkHint')}</p>
       </div>
@@ -88,7 +88,7 @@ export function SsoTokenFlow({ onBack, onAdded, onClose, onSuccess }: FlowProps)
           <ArrowLeft /> {t('common.back')}
         </Button>
         <Button onClick={submit} disabled={busy || !count}>
-          {busy ? <Loader2 className="animate-spin" /> : <Upload />} {t('accounts.sso.import', { n: count })}
+          {busy ? <Loader2 className="animate-spin" /> : <Upload />} {count ? t('accounts.sso.import', { n: count }) : t('accounts.add.import')}
         </Button>
       </FlowFooter>
     </div>

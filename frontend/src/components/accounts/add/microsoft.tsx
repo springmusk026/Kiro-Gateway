@@ -8,7 +8,7 @@ import { authApi } from '@/lib/queries.accounts'
 import type { KiroProfile } from '@/lib/types'
 import { cn } from '@/lib/utils'
 import { errorInfo, type ErrorInfo } from '../lib'
-import { ErrorCallout, FlowFooter, UrlBox, type FlowProps } from './shared'
+import { ErrorCallout, FlowFooter, Step, Steps, UrlBox, type FlowProps } from './shared'
 
 type Stage =
   | { kind: 'idle' }
@@ -19,21 +19,14 @@ function Stepper({ current }: { current: 0 | 1 | 2 | 3 }) {
   const { t } = useI18n()
   const steps = [t('accounts.ms.stepKiro'), t('accounts.ms.stepMicrosoft'), t('accounts.ms.stepProfile')]
   return (
-    <ol className="flex items-center gap-2 text-xs">
+    <ol className="grid grid-cols-3 gap-2 text-[13px]">
       {steps.map((s, i) => (
-        <li key={s} className="flex items-center gap-2">
-          <span
-            className={cn(
-              'grid size-5 place-items-center rounded-full border text-[10px] font-semibold tabular transition-colors',
-              i < current && 'border-primary bg-primary text-primary-foreground',
-              i === current && 'border-primary text-primary',
-              i > current && 'text-muted-foreground',
-            )}
-          >
-            {i < current ? <Check className="size-3" /> : i + 1}
-          </span>
-          <span className={cn(i === current ? 'font-medium' : 'text-muted-foreground')}>{s}</span>
-          {i < steps.length - 1 && <span className="h-px w-4 bg-border sm:w-8" />}
+        <li
+          key={s}
+          aria-current={i === current ? 'step' : undefined}
+          className={cn('border-t-2 pt-2 transition-colors', i <= current ? 'border-primary' : 'border-border', i === current ? 'font-medium' : 'text-muted-foreground')}
+        >
+          {s}
         </li>
       ))}
     </ol>
@@ -156,37 +149,38 @@ export function MicrosoftFlow({ onBack, onSuccess }: FlowProps) {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
       <Stepper current={stage.kind === 'idle' ? 0 : stage.kind === 'profile' ? 2 : stage.step === 'kiro' ? 0 : 1} />
 
-      {stage.kind === 'idle' && <p className="text-sm text-muted-foreground">{t('accounts.ms.intro')}</p>}
+      {stage.kind === 'idle' && <p className="text-sm leading-relaxed text-muted-foreground">{t('accounts.ms.intro')}</p>}
 
       {stage.kind === 'authorize' && (
-        <div key={stage.step + stage.url} className="space-y-4 animate-rise">
-          <UrlBox url={stage.url} label={stage.step === 'kiro' ? t('accounts.ms.portalStep') : t('accounts.ms.providerStep')} />
-          <p className="text-sm text-muted-foreground">{t('accounts.ms.callbackInstructions')}</p>
-          <div className="space-y-1.5">
-            <Label htmlFor="ms-cb">{t('accounts.ms.callbackUrl')}</Label>
+        <Steps key={stage.step + stage.url}>
+          <Step title={stage.step === 'kiro' ? t('accounts.ms.openPortal') : t('accounts.ms.openMicrosoft')}>
+            <UrlBox url={stage.url} label={stage.step === 'kiro' ? t('accounts.ms.portalStep') : t('accounts.ms.providerStep')} />
+          </Step>
+          <Step title={t('accounts.iam.stepCopy')} hint={t('accounts.ms.callbackInstructions')} />
+          <Step title={<Label htmlFor="ms-cb">{t('accounts.ms.callbackUrl')}</Label>}>
             <Textarea
               id="ms-cb"
               value={callback}
               onChange={(e) => setCallback(e.target.value)}
               placeholder="http://localhost:3128/.../?..."
               rows={3}
-              className="font-mono text-xs"
+              className="font-mono text-[13px]"
               spellCheck={false}
             />
-          </div>
-        </div>
+          </Step>
+        </Steps>
       )}
 
       {stage.kind === 'profile' && (
-        <div className="space-y-3 animate-rise">
+        <div className="space-y-4">
           <div>
             <p className="text-sm font-medium">{t('accounts.ms.selectProfileTitle')}</p>
-            <p className="text-xs text-muted-foreground">{t('accounts.ms.selectProfileDesc')}</p>
+            <p className="mt-1 text-[13px] text-muted-foreground">{t('accounts.ms.selectProfileDesc')}</p>
           </div>
-          <div role="radiogroup" className="max-h-64 space-y-2 overflow-y-auto">
+          <div role="radiogroup" aria-label={t('accounts.ms.selectProfileTitle')} className="max-h-64 space-y-2 overflow-y-auto">
             {stage.profiles.map((p) => (
               <button
                 key={p.arn}
@@ -195,8 +189,8 @@ export function MicrosoftFlow({ onBack, onSuccess }: FlowProps) {
                 aria-checked={selectedArn === p.arn}
                 onClick={() => setSelectedArn(p.arn)}
                 className={cn(
-                  'flex w-full items-start gap-3 rounded-lg border p-3 text-left transition-colors hover:border-primary/40',
-                  selectedArn === p.arn && 'border-primary bg-primary/5 ring-1 ring-primary/30',
+                  'flex w-full cursor-pointer items-start gap-3 rounded-xl border p-3.5 text-left transition-colors hover:border-stone-400 focus-visible:-outline-offset-2',
+                  selectedArn === p.arn && 'border-primary bg-accent hover:border-primary',
                 )}
               >
                 <span
@@ -209,7 +203,7 @@ export function MicrosoftFlow({ onBack, onSuccess }: FlowProps) {
                 </span>
                 <span className="min-w-0">
                   <span className="block truncate text-sm font-medium">{p.name || p.arn}</span>
-                  <span className="block truncate font-mono text-[11px] text-muted-foreground">{p.arn}</span>
+                  <span className="block truncate font-mono text-xs text-muted-foreground">{p.arn}</span>
                   <span className="block text-xs text-muted-foreground">{t('accounts.ms.profileRegion', { region: p.region || '–' })}</span>
                 </span>
               </button>

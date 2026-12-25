@@ -1,74 +1,61 @@
-import { BellRing, Gauge, Loader2, Send, Wallet } from 'lucide-react'
-import { useMemo } from 'react'
+import { Loader2 } from 'lucide-react'
+import { useMemo, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import { CostAlertList } from '@/components/app/cost-alerts'
-import { UsageBar } from '@/components/accounts/account-bits'
+import { Figure, Meter } from '@/components/app/figure'
+import { TextLink } from '@/components/app/text-link'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import { useI18n } from '@/lib/i18n'
-import { useBudgets, useSaveBudgets, useTestAlertWebhook } from '@/lib/queries.cost'
+import { useBudgets, useSaveBudgets, useTestAlertWebhook, type DailyUsage } from '@/lib/queries.cost'
 import { cn } from '@/lib/utils'
-import { SectionCard, SettingRow, runSave, useDraft } from './section-card'
+import { SectionCard, SettingRow, SettingRows, describedBy, runSave, useDraft } from './section-card'
 
-const fmt = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(2))
+const fmt = (n: number) => n.toLocaleString(undefined, { maximumFractionDigits: 2 })
+const percent = (n: number) => Math.round(n * 100) + '%'
 const NUM = /^\d*\.?\d+$/
+/** Where the server starts to warn about a cap (proxy/cost_controls.go). */
+const WARN = 0.8
 
-/** Settings → Routing: the usage threshold for usage-aware routing. */
-export function UsageRoutingCard() {
-  const { t } = useI18n()
-  const q = useBudgets(false)
-  const save = useSaveBudgets()
-  const server = useMemo(
-    () => (q.data ? { pct: String(Math.round(q.data.usageRoutingThreshold * 1000) / 10) } : undefined),
-    [q.data],
-  )
-  const { draft, setDraft, dirty, reset, commit } = useDraft(server)
-  const pct = Number(draft?.pct)
-  const invalid = !!draft && (!NUM.test(draft.pct.trim()) || pct < 1 || pct > 100)
+const TIME_ZONES = typeof Intl.supportedValuesOf === 'function' ? Intl.supportedValuesOf('timeZone') : []
+
+/** Today's credits against the cap, with the two points where something happens. */
+function TodayUsage({ today, limit }: { today: DailyUsage; limit: number }) {
+  const { t, lang } = useI18n()
+  const ratio = limit > 0 ? today.globalCredits / limit : 0
+  const resets = new Date(today.resetsAt).toLocaleString(lang, { dateStyle: 'medium', timeStyle: 'short' })
   return (
-    <SectionCard
-      icon={Gauge}
-      title={t('cost.routing')}
-      description={t('cost.routingDesc')}
-      loading={!draft}
-      dirty={dirty}
-      saving={save.isPending}
-      saveDisabled={invalid}
-      onReset={reset}
-      onSave={async () => {
-        if (draft && (await runSave(() => save.mutateAsync({ usageRoutingThreshold: pct / 100 }), t('settings.saved')))) commit()
-      }}
-    >
-      {draft && (
-        <div className="space-y-3">
-          <SettingRow id="usage-threshold" label={t('cost.threshold')} hint={t('cost.thresholdHint')}>
-            <div className="flex items-center gap-2">
-              <Input
-                id="usage-threshold"
-                inputMode="decimal"
-                className="w-24 text-right tabular"
-                value={draft.pct}
-                aria-invalid={invalid}
-                disabled={q.data?.thresholdFromEnv}
-                onChange={(e) => setDraft(() => ({ pct: e.target.value }))}
-              />
-              <span className="text-sm text-muted-foreground">%</span>
-            </div>
-          </SettingRow>
-          {invalid && <p className="text-xs text-destructive">{t('cost.thresholdInvalid')}</p>}
-          {q.data?.thresholdFromEnv && <p className="text-xs text-warning">{t('cost.thresholdEnv')}</p>}
+    <div>
+      <Figure
+        label={t('cost.usedToday')}
+        value={fmt(today.globalCredits)}
+        unit={limit > 0 ? t('cost.ofCap', { limit: fmt(limit) }) : t('cost.credits')}
+        tone={ratio >= 1 ? 'danger' : ratio >= WARN ? 'warning' : 'default'}
+      />
+      {limit > 0 && (
+        <div className="mt-4">
+          <div className="relative">
+            <Meter value={ratio * 100} label={t('cost.usedToday')} className="h-2" />
+            <span aria-hidden className="absolute inset-y-0 w-0.5 bg-card" style={{ left: `${WARN * 100}%` }} />
+          </div>
+          <div className="mt-2 grid grid-cols-[4fr_1fr] text-right text-xs text-muted-foreground tabular">
+            <span className="pr-1">{t('cost.markWarn', { n: fmt(limit * WARN) })}</span>
+            <span>{t('cost.markCap')}</span>
+          </div>
         </div>
       )}
-    </SectionCard>
+      <p className="mt-3 text-[13px] text-muted-foreground">
+        {limit > 0 ? t('cost.resets', { when: resets }) : t('cost.noCapHint', { when: resets })}
+      </p>
+    </div>
   )
 }
 
-type BudgetForm = { limit: string; tz: string; webhook: string; price: string }
+type BudgetForm = { limit: string; tz: string; price: string }
 
-/** Settings → Budgets & alerts: the global daily cap. */
+/** The global daily cap, the clock it follows and the price used in cost reports. */
 export function BudgetsCard() {
-  const { t, lang } = useI18n()
+  const { t } = useI18n()
   const q = useBudgets()
   const save = useSaveBudgets()
   const server = useMemo<BudgetForm | undefined>(
@@ -77,7 +64,6 @@ export function BudgetsCard() {
         ? {
             limit: q.data.dailyCreditLimit ? String(q.data.dailyCreditLimit) : '',
             tz: q.data.budgetTimeZone,
-            webhook: q.data.alertWebhookURL,
             price: String(q.data.creditPriceUsd ?? 0.02),
           }
         : undefined,
@@ -86,13 +72,9 @@ export function BudgetsCard() {
   const { draft, setDraft, dirty, reset, commit } = useDraft(server)
   const limitErr = !!draft && draft.limit.trim() !== '' && !NUM.test(draft.limit.trim())
   const priceErr = !!draft && draft.price.trim() !== '' && (!NUM.test(draft.price.trim()) || Number(draft.price) > 100)
-  const today = q.data?.today
-  const limit = q.data?.dailyCreditLimit ?? 0
-  const resets = today ? new Date(today.resetsAt).toLocaleString(lang, { dateStyle: 'medium', timeStyle: 'short' }) : ''
 
   return (
     <SectionCard
-      icon={Wallet}
       title={t('cost.budgets')}
       description={t('cost.budgetsDesc')}
       loading={!draft}
@@ -110,73 +92,86 @@ export function BudgetsCard() {
         }
         if (await runSave(() => save.mutateAsync(patch), t('settings.saved'))) commit()
       }}
-      footerExtra={
-        today && (
-          <span className="text-muted-foreground">
-            {limit > 0
-              ? t('cost.todayUsageOf', { used: fmt(today.globalCredits), limit: fmt(limit) })
-              : t('cost.todayUsage', { used: fmt(today.globalCredits) })}
-            {' · '}
-            {t('cost.resets', { when: resets })}
-          </span>
-        )
-      }
     >
       {draft && (
-        <div className="space-y-5">
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-2">
-              <Label htmlFor="budget-limit">{t('cost.dailyLimit')}</Label>
+        <SettingRows>
+          {q.data?.today && <TodayUsage today={q.data.today} limit={q.data.dailyCreditLimit} />}
+          <SettingRow field id="budget-limit" label={t('cost.dailyLimit')} hint={t('cost.dailyLimitHint')} error={limitErr && t('cost.limitInvalid')}>
+            <div className="relative">
               <Input
                 id="budget-limit"
                 inputMode="decimal"
-                className="tabular"
+                className="pr-20 tabular"
                 placeholder={t('cost.unlimited')}
                 value={draft.limit}
                 aria-invalid={limitErr}
+                aria-describedby={describedBy('budget-limit', limitErr)}
                 onChange={(e) => setDraft((d) => ({ ...d, limit: e.target.value }))}
               />
-              {limitErr && <p className="text-xs text-destructive">{t('cost.limitInvalid')}</p>}
+              <span aria-hidden className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-[13px] text-muted-foreground">
+                {t('cost.credits')}
+              </span>
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="budget-tz">{t('cost.timeZone')}</Label>
+          </SettingRow>
+          <SettingRow field id="budget-tz" label={t('cost.timeZone')} hint={t('cost.timeZoneHint')}>
+            <Input
+              id="budget-tz"
+              list="budget-tz-names"
+              className="font-mono text-[13px]"
+              placeholder="UTC"
+              autoComplete="off"
+              spellCheck={false}
+              value={draft.tz}
+              aria-describedby="budget-tz-hint"
+              onChange={(e) => setDraft((d) => ({ ...d, tz: e.target.value }))}
+            />
+            <datalist id="budget-tz-names">
+              {TIME_ZONES.map((z) => (
+                <option key={z} value={z} />
+              ))}
+            </datalist>
+          </SettingRow>
+          <SettingRow
+            field
+            id="credit-price"
+            label={t('pricing.creditPrice')}
+            hint={t('pricing.creditPriceHint')}
+            error={priceErr && t('pricing.creditPriceInvalid')}
+          >
+            <div className="relative">
+              <span aria-hidden className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-sm text-muted-foreground">
+                $
+              </span>
               <Input
-                id="budget-tz"
-                className="font-mono text-[13px]"
-                placeholder="UTC"
-                value={draft.tz}
-                onChange={(e) => setDraft((d) => ({ ...d, tz: e.target.value }))}
+                id="credit-price"
+                inputMode="decimal"
+                className="pl-7 tabular"
+                placeholder="0.02"
+                value={draft.price}
+                aria-invalid={priceErr}
+                aria-describedby={describedBy('credit-price', priceErr)}
+                onChange={(e) => setDraft((d) => ({ ...d, price: e.target.value }))}
               />
-              <p className="text-xs text-muted-foreground">{t('cost.timeZoneHint')}</p>
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="credit-price">{t('pricing.creditPrice')}</Label>
-              <div className="relative">
-                <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground" aria-hidden>$</span>
-                <Input
-                  id="credit-price"
-                  inputMode="decimal"
-                  className="pl-7 tabular"
-                  placeholder="0.02"
-                  value={draft.price}
-                  aria-invalid={priceErr}
-                  aria-describedby="credit-price-hint"
-                  onChange={(e) => setDraft((d) => ({ ...d, price: e.target.value }))}
-                />
-              </div>
-              <p id="credit-price-hint" className={cn('text-xs', priceErr ? 'text-destructive' : 'text-muted-foreground')}>
-                {t(priceErr ? 'pricing.creditPriceInvalid' : 'pricing.creditPriceHint')}
-              </p>
-            </div>
-          </div>
-          {limit > 0 && today && <UsageBar fraction={today.globalCredits / limit} />}
-        </div>
+          </SettingRow>
+        </SettingRows>
       )}
     </SectionCard>
   )
 }
 
-/** Settings → Budgets & alerts: webhook and the alerts active right now. */
+/** One thing that can raise an alert: what, when, and where it stands now. */
+function Trigger({ name, when, now, level }: { name: string; when: ReactNode; now: ReactNode; level?: 'warning' | 'danger' }) {
+  return (
+    <li className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-6 gap-y-0.5 py-3 sm:grid-cols-[9rem_minmax(0,1fr)_auto]">
+      <span className="text-sm font-medium">{name}</span>
+      <span className="col-span-2 text-[13px] leading-relaxed text-muted-foreground max-sm:order-last sm:col-span-1">{when}</span>
+      <span className={cn('text-right text-sm font-medium tabular', level === 'danger' && 'text-destructive', level === 'warning' && 'text-warning')}>{now}</span>
+    </li>
+  )
+}
+
+/** What raises an alert, what is active right now, and the webhook. */
 export function AlertsCard() {
   const { t } = useI18n()
   const q = useBudgets()
@@ -186,10 +181,13 @@ export function AlertsCard() {
   const { draft, setDraft, dirty, reset, commit } = useDraft(server)
   const urlErr = !!draft && draft.webhook.trim() !== '' && !/^https?:\/\/\S+$/i.test(draft.webhook.trim())
   const alerts = q.data?.alerts ?? []
+  const cap = q.data?.dailyCreditLimit ?? 0
+  const used = q.data && cap > 0 ? q.data.today.globalCredits / cap : 0
+  const pool = q.data?.pool
+  const level = (ratio: number, warn: number) => (ratio >= 1 ? 'danger' : ratio >= warn ? 'warning' : undefined)
 
   return (
     <SectionCard
-      icon={BellRing}
       title={t('cost.alerts')}
       description={t('cost.alertsDesc')}
       loading={!draft}
@@ -200,30 +198,37 @@ export function AlertsCard() {
       onSave={async () => {
         if (draft && (await runSave(() => save.mutateAsync({ alertWebhookURL: draft.webhook.trim() }), t('settings.saved')))) commit()
       }}
-      footerExtra={
-        !!q.data?.alertWebhookURL && (
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={test.isPending}
-            onClick={() =>
-              test.mutate(undefined, {
-                onSuccess: () => toast.success(t('cost.testSent')),
-                onError: (e) => toast.error(e.message),
-              })
-            }
-          >
-            {test.isPending ? <Loader2 className="animate-spin" /> : <Send />}
-            {t('cost.testWebhook')}
-          </Button>
-        )
-      }
     >
       {draft && (
-        <div className="space-y-5">
-          <div className="space-y-2">
-            <Label htmlFor="alert-webhook">{t('cost.webhook')}</Label>
+        <SettingRows>
+          <div>
+            <h4 className="font-sans text-sm tracking-normal">{t('cost.activeAlerts')}</h4>
+            {alerts.length ? (
+              <CostAlertList alerts={alerts} className="mt-2.5 space-y-2" />
+            ) : (
+              <p className="mt-1 text-[13px] text-muted-foreground">{t('cost.noAlerts')}</p>
+            )}
+          </div>
+          <div>
+            <h4 className="font-sans text-sm tracking-normal">{t('cost.triggers')}</h4>
+            <ul className="mt-1 -mb-3 divide-y divide-border">
+              <Trigger
+                name={t('cost.dailyLimit')}
+                when={cap > 0 ? t('cost.trigCap', { warn: fmt(cap * WARN), cap: fmt(cap) }) : t('cost.trigCapOff')}
+                now={cap > 0 ? t('cost.nowAt', { pct: percent(used) }) : t('cost.unlimited')}
+                level={level(used, WARN)}
+              />
+              <Trigger name={t('cost.trigKeys')} when={t('cost.trigKeysWhen')} now={<TextLink to="/keys">{t('cost.trigKeysLink')}</TextLink>} />
+              <Trigger
+                name={t('cost.trigPool')}
+                when={t('cost.trigPoolWhen')}
+                now={pool && pool.limit > 0 ? t('cost.nowAt', { pct: percent(pool.ratio) }) : t('cost.trigPoolUnknown')}
+                level={level(pool?.ratio ?? 0, 0.9)}
+              />
+              <Trigger name={t('cost.trigHealth')} when={t('cost.trigHealthWhen')} now={<TextLink to="/accounts">{t('cost.trigHealthLink')}</TextLink>} />
+            </ul>
+          </div>
+          <SettingRow field id="alert-webhook" label={t('cost.webhook')} hint={t('cost.webhookHint')} error={urlErr && t('cost.webhookInvalid')}>
             <Input
               id="alert-webhook"
               type="url"
@@ -231,21 +236,30 @@ export function AlertsCard() {
               placeholder="https://hooks.slack.com/services/…"
               value={draft.webhook}
               aria-invalid={urlErr}
+              aria-describedby={describedBy('alert-webhook', urlErr)}
               onChange={(e) => setDraft(() => ({ webhook: e.target.value }))}
             />
-            <p className={cn('text-xs', urlErr ? 'text-destructive' : 'text-muted-foreground')}>
-              {t(urlErr ? 'cost.webhookInvalid' : 'cost.webhookHint')}
-            </p>
-          </div>
-          <div className="space-y-2">
-            <p className="text-sm font-medium">{t('cost.activeAlerts')}</p>
-            {alerts.length ? (
-              <CostAlertList alerts={alerts} />
-            ) : (
-              <p className="text-sm text-muted-foreground">{t('cost.noAlerts')}</p>
+            {/* The test goes to the saved URL, so it waits for unsaved edits. */}
+            {!!q.data?.alertWebhookURL && !dirty && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="mt-2.5"
+                disabled={test.isPending}
+                onClick={() =>
+                  test.mutate(undefined, {
+                    onSuccess: () => toast.success(t('cost.testSent')),
+                    onError: (e) => toast.error(e.message),
+                  })
+                }
+              >
+                {test.isPending && <Loader2 className="animate-spin" />}
+                {t('cost.testWebhook')}
+              </Button>
             )}
-          </div>
-        </div>
+          </SettingRow>
+        </SettingRows>
       )}
     </SectionCard>
   )
