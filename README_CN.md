@@ -78,6 +78,10 @@ Kiro 让这个网关变得没有必要，例如：
     <td valign="top"><img src="docs/images/settings.png" alt="设置" /><br /><b>设置</b> —— 预算与告警、路由、安全、日志与存储，分区管理。</td>
     <td valign="top"><img src="docs/images/analytics-dark.png" alt="深色模式" /><br /><b>深色模式</b> —— 所有页面均支持浅色与深色。</td>
   </tr>
+  <tr>
+    <td valign="top"><img src="docs/images/welcome.png" alt="公开首页" /><br /><b>公开页面</b> —— 为密钥使用者准备的首页与接入指南，无需登录。</td>
+    <td valign="top"><img src="docs/images/catalog.png" alt="公开模型列表" /><br /><b>公开模型列表</b> —— 可用模型及其上限与 Credit 倍率。</td>
+  </tr>
 </table>
 
 控制台支持 English、中文与 Tiếng Việt，并适配手机。

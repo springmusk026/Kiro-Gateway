@@ -94,6 +94,10 @@ with you on it.
     <td valign="top"><img src="docs/images/settings.png" alt="Settings" /><br /><b>Settings</b> — budgets and alerts, routing, security, logging and storage, one section at a time.</td>
     <td valign="top"><img src="docs/images/analytics-dark.png" alt="Dark mode" /><br /><b>Dark mode</b> — every page, in light and dark.</td>
   </tr>
+  <tr>
+    <td valign="top"><img src="docs/images/welcome.png" alt="Public home page" /><br /><b>Public pages</b> — a home page and setup guide for the people you give a key to, no sign-in needed.</td>
+    <td valign="top"><img src="docs/images/catalog.png" alt="Public model list" /><br /><b>Public model list</b> — what they can use, with limits and credit rates.</td>
+  </tr>
 </table>
 
 The console is available in English, 中文 and Tiếng Việt and works on phones.

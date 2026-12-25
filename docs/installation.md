@@ -122,6 +122,10 @@ Before exposing the gateway beyond your own machine:
    ```
 
    Forward `X-Forwarded-Proto` so admin session cookies are marked secure.
+   The pages at `/admin/welcome`, `/admin/catalog`, `/admin/setup` and `/admin/usage` open without signing in,
+   and browsers opening `/` are sent to the first. They show the gateway's address, version, uptime and model
+   list, which `/health` and `/v1/models` also answer without a key. To keep them private, restrict these paths
+   in the proxy.
 3. **Encrypt credentials at rest** with `KIRO_ENCRYPTION_KEY`, and store the key separately from the server.
 4. **Set budgets and alerts** under Settings → Budgets & alerts, so a runaway client cannot use up your
    accounts.

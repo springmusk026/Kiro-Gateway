@@ -83,6 +83,10 @@ hoặc liên hệ người duy trì, chúng tôi sẽ cùng giải quyết.
     <td valign="top"><img src="docs/images/settings.png" alt="Cài đặt" /><br /><b>Cài đặt</b> — ngân sách và cảnh báo, định tuyến, bảo mật, nhật ký và lưu trữ, theo từng mục.</td>
     <td valign="top"><img src="docs/images/analytics-dark.png" alt="Giao diện tối" /><br /><b>Giao diện tối</b> — mọi trang đều có bản sáng và tối.</td>
   </tr>
+  <tr>
+    <td valign="top"><img src="docs/images/welcome.png" alt="Trang chủ công khai" /><br /><b>Trang công khai</b> — trang chủ và hướng dẫn kết nối cho những người bạn cấp key, không cần đăng nhập.</td>
+    <td valign="top"><img src="docs/images/catalog.png" alt="Danh sách mô hình công khai" /><br /><b>Danh sách mô hình công khai</b> — các mô hình có thể dùng, kèm giới hạn và hệ số credit.</td>
+  </tr>
 </table>
 
 Bảng quản trị có English, 中文 và Tiếng Việt, dùng tốt trên điện thoại.

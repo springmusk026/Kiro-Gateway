@@ -55,6 +55,11 @@
 - **Open in Playground** from a request with a captured body (model, system prompt and text messages).
 - **CSV export** of the filtered request log (server-side, up to 100,000 rows, no bodies) and of the
   Analytics breakdown, with spreadsheet formula injection guarded.
+- **Public pages** that need no sign-in: a home page (`/admin/welcome`), the served models (`/admin/catalog`) and
+  a setup guide (`/admin/setup`), sharing one header with the key usage page. They show only what the gateway
+  already answers without the admin password. A browser opening `/` now gets the home page; every other client
+  still gets the health JSON there.
+- The sidebar collapses to its icons with the button in the header or ⌘B / Ctrl+B, and stays that way.
 - **Key usage page** at `/admin/usage` for key holders (no admin sign-in), linked from API & Keys.
 
 ### API
