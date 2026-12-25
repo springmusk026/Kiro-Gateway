@@ -40,14 +40,11 @@ func kiroCLIManagementURL(account *config.Account) string {
 	return fmt.Sprintf("https://management.%s.kiro.dev/", cliAccountRegion(account))
 }
 
+// cliAccountRegion is the region of an account's data plane. For OAuth
+// logins that is the profile's region (Account.Region is only the
+// authentication region); API keys carry it in Account.Region.
 func cliAccountRegion(account *config.Account) string {
-	region := "us-east-1"
-	if account != nil {
-		if r := strings.TrimSpace(account.Region); r != "" {
-			region = r
-		}
-	}
-	return config.SafeRegion(region)
+	return kiroRegion(account)
 }
 
 // kiroCLIControlCall performs one AWS JSON 1.0 call with the CLI agent's
@@ -90,14 +87,19 @@ func kiroCLIControlCall(account *config.Account, url, target string, body interf
 	return json.Unmarshal(data, out)
 }
 
-// listAvailableModelsCLI is ListAvailableModels for API-key accounts.
+// listAvailableModelsCLI is ListAvailableModels the way the CLI asks for it
+// (live capture: {"origin":"KIRO_CLI","profileArn":…}).
 func listAvailableModelsCLI(account *config.Account) ([]ModelInfo, error) {
 	ua, amzUA := kiroCLISDKUserAgents("kirocontrolplanebearer", "m/N,E", false)
+	body := struct {
+		Origin     string `json:"origin"`
+		ProfileArn string `json:"profileArn,omitempty"`
+	}{Origin: "KIRO_CLI", ProfileArn: accountProfileArn(account)}
 	var result struct {
 		Models []ModelInfo `json:"models"`
 	}
 	err := kiroCLIControlCall(account, kiroCLIManagementURL(account), cpsTargetPrefix+"ListAvailableModels",
-		map[string]string{"origin": "KIRO_CLI"}, 3, ua, amzUA, &result)
+		body, 3, ua, amzUA, &result)
 	if err != nil {
 		return nil, err
 	}
@@ -105,14 +107,24 @@ func listAvailableModelsCLI(account *config.Account) ([]ModelInfo, error) {
 	return result.Models, nil
 }
 
-// getUsageLimitsCLI is GetUsageLimits for API-key accounts. The response
-// uses the field names UsageLimitsResponse already reads.
+// accountProfileArn is the profile ARN an OAuth login sends in control-plane
+// bodies; API keys have none.
+func accountProfileArn(account *config.Account) string {
+	if account == nil || config.IsAPIKeyAccount(account) {
+		return ""
+	}
+	return strings.TrimSpace(account.ProfileArn)
+}
+
+// getUsageLimitsCLI is GetUsageLimits the way the CLI asks for it (live
+// capture: {"profileArn":…,"origin":"KIRO_CLI"}). The response uses the
+// field names UsageLimitsResponse already reads.
 func getUsageLimitsCLI(account *config.Account) (*UsageLimitsResponse, error) {
 	ua, amzUA := kiroCLISDKUserAgents("kirocontrolplanebearer", "m/N,E", false)
-	body := map[string]string{"origin": "KIRO_CLI"}
-	if arn := strings.TrimSpace(account.ProfileArn); arn != "" {
-		body["profileArn"] = arn
-	}
+	body := struct {
+		ProfileArn string `json:"profileArn,omitempty"`
+		Origin     string `json:"origin"`
+	}{ProfileArn: accountProfileArn(account), Origin: "KIRO_CLI"}
 	var result UsageLimitsResponse
 	if err := kiroCLIControlCall(account, kiroCLIManagementURL(account), cpsTargetPrefix+"GetUsageLimits",
 		body, 1, ua, amzUA, &result); err != nil {
@@ -142,12 +154,12 @@ var (
 	featureConfigPrefetchDisabled bool
 )
 
-// prefetchFeatureConfiguration starts GetFeatureConfiguration for an API-key
+// prefetchFeatureConfiguration starts GetFeatureConfiguration for an
 // account in the background when it was not attempted in the last 15
-// minutes, the way the CLI fetches it as a session starts. It never blocks
-// the caller.
+// minutes, the way the CLI fetches it as a session starts (live capture:
+// API key and Builder ID alike). It never blocks the caller.
 func prefetchFeatureConfiguration(account *config.Account) {
-	if featureConfigPrefetchDisabled || account == nil || !config.IsAPIKeyAccount(account) || account.ID == "" {
+	if featureConfigPrefetchDisabled || account == nil || account.ID == "" || accountBearerToken(account) == "" {
 		return
 	}
 	now := time.Now()
@@ -181,11 +193,16 @@ func prefetchFeatureConfiguration(account *config.Account) {
 
 func getFeatureConfigurationCLI(account *config.Account) (map[string]json.RawMessage, error) {
 	ua, amzUA := kiroCLISDKUserAgents("kiroruntime", "m/N,E", true)
+	body := struct {
+		Origin     string `json:"origin"`
+		Version    string `json:"version"`
+		ProfileArn string `json:"profileArn,omitempty"`
+	}{Origin: "KIRO_CLI", Version: kiroCLIVersion, ProfileArn: accountProfileArn(account)}
 	var result struct {
 		Configuration map[string]json.RawMessage `json:"configuration"`
 	}
 	err := kiroCLIControlCall(account, cliRuntimeURL(account), krsTargetPrefix+"GetFeatureConfiguration",
-		map[string]string{"origin": "KIRO_CLI", "version": kiroCLIVersion}, 1, ua, amzUA, &result)
+		body, 1, ua, amzUA, &result)
 	if err != nil {
 		return nil, err
 	}

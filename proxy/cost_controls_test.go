@@ -344,11 +344,29 @@ func TestAlertsCoverKeyCapsAndPoolUsage(t *testing.T) {
 
 func TestUsageRefreshScheduling(t *testing.T) {
 	now := time.Now()
-	fresh := &config.Account{ID: "a", LastRefresh: now.Add(-5 * time.Minute).Unix()}
-	stale := &config.Account{ID: "a", LastRefresh: now.Add(-16 * time.Minute).Unix()}
 	never := &config.Account{ID: "a"}
-	if usageRefreshDue(fresh, now) || !usageRefreshDue(stale, now) || !usageRefreshDue(never, now) {
-		t.Fatal("usage refresh must be due after 10–15 minutes and immediately without data")
+	if !usageRefreshDue(never, now) {
+		t.Fatal("an account without usage data must be refreshed")
+	}
+	// In use: the figure is trusted for hours, not minutes, because every
+	// response's credits are added to the local estimate in between.
+	inUse := &config.Account{ID: "a", LastRefresh: now.Add(-2 * time.Hour).Unix(), LastUsed: now.Add(-1 * time.Hour).Unix()}
+	if usageRefreshDue(inUse, now) {
+		t.Fatal("an account refreshed 2 hours ago and in use since must not be refreshed yet")
+	}
+	inUseStale := &config.Account{ID: "a", LastRefresh: now.Add(-usageRefreshMinAge - usageRefreshJitter - time.Hour).Unix(), LastUsed: now.Add(-time.Minute).Unix()}
+	if !usageRefreshDue(inUseStale, now) {
+		t.Fatal("an in-use account older than the refresh interval must be refreshed")
+	}
+	// Idle: no background heartbeat. The figure is refreshed when the account
+	// is next used after the idle interval.
+	idle := &config.Account{ID: "a", LastRefresh: now.Add(-usageRefreshMinAge - usageRefreshJitter - time.Hour).Unix(), LastUsed: now.Add(-20 * time.Hour).Unix()}
+	if usageRefreshDue(idle, now) {
+		t.Fatal("an idle account must not be refreshed on a schedule")
+	}
+	idleStale := &config.Account{ID: "a", LastRefresh: now.Add(-usageIdleRefreshAge - time.Minute).Unix(), LastUsed: now.Add(-30 * time.Hour).Unix()}
+	if !usageRefreshDue(idleStale, now) {
+		t.Fatal("an idle account older than the idle interval must be refreshed")
 	}
 	if j := usageJitter("a", 1); j < 0 || j >= usageRefreshJitter {
 		t.Fatalf("jitter %v outside window", j)

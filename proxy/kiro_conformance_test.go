@@ -13,13 +13,17 @@ import (
 )
 
 func TestResponsesIdentity(t *testing.T) {
-	oauth := &config.Account{ID: "a", AuthMethod: "social", MachineId: "m123"}
-	if ua := responsesUserAgent(oauth); !strings.HasPrefix(ua, "KiroIDE-") || !strings.HasSuffix(ua, "-m123") || strings.Contains(ua, "aws-sdk-js") {
-		t.Fatalf("oauth UA = %q", ua)
-	}
-	key := &config.Account{ID: "k", AuthMethod: "api_key", KiroApiKey: "ksk_x"}
-	if ua := responsesUserAgent(key); !strings.HasPrefix(ua, "KiroCLI/3.6.0 KAS/") || !strings.HasSuffix(ua, "app/AmazonQ-For-CLI acp-client/kiro-cli") {
-		t.Fatalf("api key UA = %q", ua)
+	// Live capture of a Kiro CLI session: the raw /v1/responses request
+	// presents the CLI for every login kind, with no machine id.
+	wantUA := "KiroCLI/3.14.0 KAS/0.66.182 os/" + kiroUAPlatform() + " md/appVersion-3.14.0 app/AmazonQ-For-CLI acp-client/kiro-cli"
+	for name, acct := range map[string]*config.Account{
+		"api key": {ID: "k", AuthMethod: "api_key", KiroApiKey: "ksk_x"},
+		"builder": {ID: "b", AuthMethod: "social", MachineId: "m123"},
+		"idc":     {ID: "i", AuthMethod: "idc", MachineId: "m123"},
+	} {
+		if ua := responsesUserAgent(acct); ua != wantUA {
+			t.Fatalf("%s UA = %q, want %q", name, ua, wantUA)
+		}
 	}
 	cases := map[string]string{"social": "", "": "", "idc": "SSO_OIDC", "external_idp": "EXTERNAL_IDP"}
 	for method, want := range cases {
@@ -27,7 +31,7 @@ func TestResponsesIdentity(t *testing.T) {
 			t.Errorf("TokenType(%q) = %q, want %q", method, got, want)
 		}
 	}
-	if got := responsesTokenType(key); got != "API_KEY" {
+	if got := responsesTokenType(&config.Account{AuthMethod: "api_key", KiroApiKey: "ksk_x"}); got != "API_KEY" {
 		t.Errorf("api key TokenType = %q", got)
 	}
 }
@@ -104,7 +108,7 @@ func TestAPIKeyRuntimeCallMatchesCapturedClient(t *testing.T) {
 		"X-Amz-Target":                   "KiroRuntimeService.GenerateAssistantResponse",
 		"Tokentype":                      "API_KEY",
 		"X-Amzn-Kiro-Client-Attribution": "kiro-cli",
-		"X-Amzn-Kiro-Mode-Identifier":    "default-v2", // kiro-cli 3.5 v3 engine, live capture
+		"X-Amzn-Kiro-Mode-Identifier":    "default-v2", // kiro-cli 3.14.0 v3 engine, live capture
 		"X-Amzn-Kiro-Fallback":           "0;max=0",
 		"X-Amzn-Kiro-Attempt":            "1;max=3",
 		"Amz-Sdk-Request":                "attempt=1; max=3",
@@ -120,7 +124,7 @@ func TestAPIKeyRuntimeCallMatchesCapturedClient(t *testing.T) {
 			t.Errorf("%s must not be sent", absent)
 		}
 	}
-	if ua := req.Header.Get("User-Agent"); !strings.HasPrefix(ua, "aws-sdk-js/1.0.0 ua/2.1 os/") || !strings.Contains(ua, "api/kiroruntime#1.0.0 m/N,E KiroCLI/3.6.0") {
+	if ua := req.Header.Get("User-Agent"); !strings.HasPrefix(ua, "aws-sdk-js/1.0.0 ua/2.1 os/") || !strings.Contains(ua, "api/kiroruntime#1.0.0 m/N,E KiroCLI/3.14.0") {
 		t.Errorf("UA = %q", ua)
 	}
 }

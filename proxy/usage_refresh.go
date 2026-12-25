@@ -2,7 +2,9 @@ package proxy
 
 import (
 	"hash/fnv"
+	"os"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/springmusk026/Kiro-Gateway/config"
@@ -12,26 +14,61 @@ import (
 // Periodic usage refresh for usage-aware routing.
 //
 // Routing ranks accounts by the usage Kiro reports (getUsageLimits). The
-// 30-minute background refresh is too coarse for that, so this loop refreshes
-// each account's usage once its data is older than 10 minutes plus a per-
-// account jitter of up to 5 minutes, one account at a time, outside the
-// request path. A quota error on the request path only flags the account; the
-// loop refreshes it on its next tick (at most once per usageForcedMinGap).
+// official client asks for it once when a session starts and then relies on
+// the credits each response reports. The gateway keeps a local estimate of
+// those credits (pool.usageLocal), so the upstream figure only has to correct
+// drift now and then.
+//
+// How often that happens matters on its own: a call every 10 minutes per
+// account is ~140 usage calls a day per account, around the clock and whether
+// or not anyone is using the gateway, where a real client makes one per
+// session. So an account is refreshed when it is first used after a quiet
+// period (usageIdleRefreshAge), and while it is in use at most every
+// usageRefreshMinAge (plus a per-account jitter of up to usageRefreshJitter).
+// A quota error on the request path only flags the account; the loop refreshes
+// it on its next tick (at most once per usageForcedMinGap).
+//
+// KIRO_USAGE_REFRESH_MINUTES overrides usageRefreshMinAge.
 
 const (
-	usageRefreshTick    = time.Minute
-	usageRefreshMinAge  = 10 * time.Minute
-	usageRefreshJitter  = 5 * time.Minute
-	usageForcedMinGap   = 2 * time.Minute
-	usageRefreshSpacing = 500 * time.Millisecond
+	usageRefreshTick = time.Minute
+	// usageRefreshMinAge is how long an in-use account's usage figure is
+	// trusted before it is refreshed again.
+	usageRefreshMinAge = 4 * time.Hour
+	usageRefreshJitter = 1 * time.Hour
+	// usageIdleRefreshAge is how stale the figure may be when the account
+	// has not been used for a while: the first request after that refreshes
+	// it, like a session start would.
+	usageIdleRefreshAge   = 12 * time.Hour
+	usageForcedMinGap    = 2 * time.Minute
+	usageRefreshSpacing  = 500 * time.Millisecond
 )
 
-// usageRefreshDue reports whether an account's usage data is stale.
+// usageRefreshMinAgeEffective returns the in-use refresh interval, which
+// KIRO_USAGE_REFRESH_MINUTES may raise or lower (5 minutes at the least).
+func usageRefreshMinAgeEffective() time.Duration {
+	if raw := strings.TrimSpace(os.Getenv("KIRO_USAGE_REFRESH_MINUTES")); raw != "" {
+		if minutes, err := strconv.Atoi(raw); err == nil && minutes >= 5 {
+			return time.Duration(minutes) * time.Minute
+		}
+	}
+	return usageRefreshMinAge
+}
+
+// usageRefreshDue reports whether an account's usage data is stale. An
+// account that was used since its last refresh is refreshed on the in-use
+// interval; one that has been idle is refreshed only when it is next picked
+// up, which is what a session start looks like.
 func usageRefreshDue(acc *config.Account, now time.Time) bool {
 	if acc.LastRefresh <= 0 {
 		return true
 	}
-	return now.Sub(time.Unix(acc.LastRefresh, 0)) >= usageRefreshMinAge+usageJitter(acc.ID, acc.LastRefresh)
+	age := now.Sub(time.Unix(acc.LastRefresh, 0))
+	if acc.LastUsed <= acc.LastRefresh {
+		// Not used since the last refresh: wait for the idle interval.
+		return age >= usageIdleRefreshAge
+	}
+	return age >= usageRefreshMinAgeEffective()+usageJitter(acc.ID, acc.LastRefresh)
 }
 
 // usageJitter spreads refreshes of different accounts (and of successive

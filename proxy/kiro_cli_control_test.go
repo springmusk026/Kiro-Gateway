@@ -72,8 +72,10 @@ func apiKeyControlAccount() *config.Account {
 }
 
 // assertCLIControlRequest checks the header set shared by the CLI agent's
-// control calls.
-func assertCLIControlRequest(t *testing.T, c capturedControlCall, host, target, body, sdkRequest string, dashUA bool) {
+// control calls. bearer and tokenType are what the login kind sends: an API
+// key is "Bearer ksk_…" with TokenType API_KEY; a Builder ID token is "Bearer
+// <token>" with no TokenType header.
+func assertCLIControlRequest(t *testing.T, c capturedControlCall, host, target, body, sdkRequest string, dashUA bool, bearer, tokenType string) {
 	t.Helper()
 	if c.method != http.MethodPost || c.host != host || c.path != "/" || c.rawQuery != "" {
 		t.Fatalf("%s: %s %s%s?%s", target, c.method, c.host, c.path, c.rawQuery)
@@ -85,14 +87,19 @@ func assertCLIControlRequest(t *testing.T, c capturedControlCall, host, target, 
 	want := map[string]string{
 		"Content-Type":    "application/x-amz-json-1.0",
 		"X-Amz-Target":    target,
-		"Authorization":   "Bearer ksk_FAKE",
-		"Tokentype":       "API_KEY",
+		"Authorization":   bearer,
 		"Amz-Sdk-Request": sdkRequest,
+	}
+	if tokenType != "" {
+		want["Tokentype"] = tokenType
 	}
 	for k, v := range want {
 		if h.Get(k) != v {
 			t.Fatalf("%s header %s = %q, want %q", target, k, h.Get(k), v)
 		}
+	}
+	if tokenType == "" && h.Get("TokenType") != "" {
+		t.Fatalf("%s header TokenType = %q, want none", target, h.Get("TokenType"))
 	}
 	if h.Get("Amz-Sdk-Invocation-Id") == "" || !c.close {
 		t.Fatalf("%s: invocation id %q, close %v", target, h.Get("Amz-Sdk-Invocation-Id"), c.close)
@@ -103,11 +110,11 @@ func assertCLIControlRequest(t *testing.T, c capturedControlCall, host, target, 
 		}
 	}
 	ua, amz := h.Get("User-Agent"), h.Get("X-Amz-User-Agent")
-	tail := "KiroCLI/3.6.0 KAS/0.66.127 os/linux md/appVersion-3.6.0 app/AmazonQ-For-CLI acp-client/kiro-cli"
+	tail := "KiroCLI/" + kiroCLIVersion + " KAS/" + kiroKASVersion + " os/" + kiroUAPlatform() + " md/appVersion-" + kiroCLIVersion + " app/AmazonQ-For-CLI acp-client/kiro-cli"
 	if dashUA {
-		tail = "KiroCLI/3.6.0-KAS/0.66.127-os/linux-md/appVersion-3.6.0-app/AmazonQ-For-CLI acp-client/kiro-cli"
+		tail = "KiroCLI/" + kiroCLIVersion + "-KAS/" + kiroKASVersion + "-os/" + kiroUAPlatform() + "-md/appVersion-" + kiroCLIVersion + "-app/AmazonQ-For-CLI acp-client/kiro-cli"
 	}
-	if !strings.HasPrefix(ua, "aws-sdk-js/1.0.0 ua/2.1 os/linux") || !strings.HasSuffix(ua, " m/N,E "+tail) || amz != "aws-sdk-js/1.0.0 "+tail {
+	if !strings.HasPrefix(ua, "aws-sdk-js/1.0.0 ua/2.1 os/"+kiroUAPlatform()+"#") || !strings.HasSuffix(ua, " m/N,E "+tail) || amz != "aws-sdk-js/1.0.0 "+tail {
 		t.Fatalf("%s user agents:\n%s\n%s", target, ua, amz)
 	}
 }
@@ -136,7 +143,7 @@ func TestListAvailableModelsAPIKeyUsesCLIControlPlane(t *testing.T) {
 		t.Fatalf("%d calls", len(c))
 	}
 	assertCLIControlRequest(t, c[0], "management.eu-central-1.kiro.dev", "KiroControlPlaneBearerService.ListAvailableModels",
-		`{"origin":"KIRO_CLI"}`, "attempt=1; max=3", false)
+		`{"origin":"KIRO_CLI"}`, "attempt=1; max=3", false, "Bearer ksk_FAKE", "API_KEY")
 }
 
 func TestGetUsageLimitsAPIKeyUsesCLIControlPlane(t *testing.T) {
@@ -160,10 +167,10 @@ func TestGetUsageLimitsAPIKeyUsesCLIControlPlane(t *testing.T) {
 		t.Fatalf("%d calls", len(c))
 	}
 	assertCLIControlRequest(t, c[0], "management.eu-central-1.kiro.dev", "KiroControlPlaneBearerService.GetUsageLimits",
-		`{"origin":"KIRO_CLI"}`, "attempt=1; max=1", false)
+		`{"origin":"KIRO_CLI"}`, "attempt=1; max=1", false, "Bearer ksk_FAKE", "API_KEY")
 }
 
-func TestFeatureConfigurationPrefetchAPIKeyOnly(t *testing.T) {
+func TestFeatureConfigurationPrefetchForEveryLoginKind(t *testing.T) {
 	calls := installControlServer(t, map[string]string{
 		"KiroRuntimeService.GetFeatureConfiguration": `{"configuration":{"9f0b":true,"a1c3":"x"}}`,
 	})
@@ -176,7 +183,6 @@ func TestFeatureConfigurationPrefetchAPIKeyOnly(t *testing.T) {
 	acc := apiKeyControlAccount()
 	prefetchFeatureConfiguration(acc)
 	prefetchFeatureConfiguration(acc) // within 15 minutes: no second call
-	prefetchFeatureConfiguration(&config.Account{ID: "oauth", AccessToken: "at"})
 	deadline := time.Now().Add(2 * time.Second)
 	for cachedFeatureConfiguration(acc.ID) == nil && time.Now().Before(deadline) {
 		time.Sleep(5 * time.Millisecond)
@@ -187,10 +193,27 @@ func TestFeatureConfigurationPrefetchAPIKeyOnly(t *testing.T) {
 	}
 	c := calls()
 	if len(c) != 1 {
-		t.Fatalf("%d calls, want 1 (OAuth accounts and repeats must not call)", len(c))
+		t.Fatalf("%d calls, want 1 (repeats must not call)", len(c))
 	}
 	assertCLIControlRequest(t, c[0], "runtime.eu-central-1.kiro.dev", "KiroRuntimeService.GetFeatureConfiguration",
-		`{"origin":"KIRO_CLI","version":"3.6.0"}`, "attempt=1; max=1", true)
+		`{"origin":"KIRO_CLI","version":"`+kiroCLIVersion+`"}`, "attempt=1; max=1", true, "Bearer ksk_FAKE", "API_KEY")
+
+	// A Builder ID login fetches it too, with its profile ARN in the body
+	// (live capture).
+	oauth := &config.Account{ID: "builder-1", AuthMethod: "social", AccessToken: "at",
+		ProfileArn: "arn:aws:codewhisperer:us-east-1:123456789012:profile/ABC"}
+	prefetchFeatureConfiguration(oauth)
+	deadline = time.Now().Add(2 * time.Second)
+	for len(calls()) < 2 && time.Now().Before(deadline) {
+		time.Sleep(5 * time.Millisecond)
+	}
+	all := calls()
+	if len(all) != 2 {
+		t.Fatalf("%d calls after the OAuth prefetch, want 2", len(all))
+	}
+	assertCLIControlRequest(t, all[1], "runtime.us-east-1.kiro.dev", "KiroRuntimeService.GetFeatureConfiguration",
+		`{"origin":"KIRO_CLI","version":"`+kiroCLIVersion+`","profileArn":"arn:aws:codewhisperer:us-east-1:123456789012:profile/ABC"}`,
+		"attempt=1; max=1", true, "Bearer at", "")
 
 	// After the TTL it is fetched again.
 	featureConfigMu.Lock()
@@ -198,34 +221,51 @@ func TestFeatureConfigurationPrefetchAPIKeyOnly(t *testing.T) {
 	featureConfigMu.Unlock()
 	prefetchFeatureConfiguration(acc)
 	deadline = time.Now().Add(2 * time.Second)
-	for len(calls()) < 2 && time.Now().Before(deadline) {
+	for len(calls()) < 3 && time.Now().Before(deadline) {
 		time.Sleep(5 * time.Millisecond)
 	}
-	if len(calls()) != 2 {
+	if len(calls()) != 3 {
 		t.Fatalf("no refetch after the TTL: %d calls", len(calls()))
 	}
 }
 
-// OAuth accounts keep their existing (IDE) calls.
-func TestOAuthControlCallsUnchanged(t *testing.T) {
-	calls := installControlServer(t, map[string]string{})
+// OAuth logins use the same control-plane calls as the CLI, with their
+// profile ARN in the body (live capture of a Builder ID session).
+func TestOAuthControlCallsMatchCLI(t *testing.T) {
+	calls := installControlServer(t, map[string]string{
+		"KiroControlPlaneBearerService.ListAvailableModels": `{"models":[{"modelId":"auto"}]}`,
+		"KiroControlPlaneBearerService.GetUsageLimits":      `{"usageBreakdownList":[],"userInfo":{}}`,
+	})
 	acc := &config.Account{ID: "o", AccessToken: "at", ProfileArn: "arn:aws:codewhisperer:us-east-1:123456789012:profile/ABC"}
-	_, _ = ListAvailableModels(acc)
-	_, _ = GetUsageLimits(acc)
-	for _, c := range calls() {
-		if c.method != http.MethodGet || strings.Contains(c.host, "kiro.dev") || c.header.Get("X-Amz-Target") != "" {
-			t.Fatalf("OAuth call changed: %s %s%s", c.method, c.host, c.path)
+	if _, err := ListAvailableModels(acc); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := GetUsageLimits(acc); err != nil {
+		t.Fatal(err)
+	}
+	got := calls()
+	if len(got) != 2 {
+		t.Fatalf("%d calls", len(got))
+	}
+	for _, c := range got {
+		if c.method != http.MethodPost || c.host != "management.us-east-1.kiro.dev" || c.path != "/" {
+			t.Fatalf("OAuth call is not the CLI's control-plane form: %s %s%s", c.method, c.host, c.path)
+		}
+		if c.header.Get("TokenType") != "" {
+			t.Fatalf("Builder ID sends no TokenType header, got %q", c.header.Get("TokenType"))
 		}
 	}
-	if len(calls()) != 2 {
-		t.Fatalf("%d calls", len(calls()))
-	}
+	assertCLIControlRequest(t, got[0], "management.us-east-1.kiro.dev", "KiroControlPlaneBearerService.ListAvailableModels",
+		`{"origin":"KIRO_CLI","profileArn":"arn:aws:codewhisperer:us-east-1:123456789012:profile/ABC"}`, "attempt=1; max=3", false, "Bearer at", "")
+	assertCLIControlRequest(t, got[1], "management.us-east-1.kiro.dev", "KiroControlPlaneBearerService.GetUsageLimits",
+		`{"profileArn":"arn:aws:codewhisperer:us-east-1:123456789012:profile/ABC","origin":"KIRO_CLI"}`, "attempt=1; max=1", false, "Bearer at", "")
 }
 
 func TestKiroCLISDKUserAgentsDashTail(t *testing.T) {
+	// Live capture: the dash-joined "control" tail on GetFeatureConfiguration.
 	ua, amz := kiroCLISDKUserAgents("kiroruntime", "m/N,E", true)
-	if !strings.Contains(ua, "api/kiroruntime#1.0.0 m/N,E KiroCLI/3.6.0-KAS/0.66.127-os/linux-md/appVersion-3.6.0-app/AmazonQ-For-CLI acp-client/kiro-cli") ||
-		amz != "aws-sdk-js/1.0.0 KiroCLI/3.6.0-KAS/0.66.127-os/linux-md/appVersion-3.6.0-app/AmazonQ-For-CLI acp-client/kiro-cli" {
+	wantTail := "KiroCLI/" + kiroCLIVersion + "-KAS/" + kiroKASVersion + "-os/" + kiroUAPlatform() + "-md/appVersion-" + kiroCLIVersion + "-app/AmazonQ-For-CLI acp-client/kiro-cli"
+	if !strings.HasSuffix(ua, "api/kiroruntime#1.0.0 m/N,E "+wantTail) || amz != "aws-sdk-js/1.0.0 "+wantTail {
 		t.Fatalf("%s | %s", ua, amz)
 	}
 }

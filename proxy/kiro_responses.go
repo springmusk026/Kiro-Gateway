@@ -21,6 +21,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -52,15 +53,15 @@ type responsesTool struct {
 
 // responsesRequest is the wire body for POST /v1/responses.
 type responsesRequest struct {
-	Model        string                   `json:"model"`
-	Input        []map[string]interface{} `json:"input"`
-	Instructions string                   `json:"instructions,omitempty"`
-	Tools        []responsesTool          `json:"tools,omitempty"`
-	Stream       bool                     `json:"stream"`
-	Origin       string                   `json:"origin"`
-	ProfileArn   string                   `json:"profileArn,omitempty"`
-	Metadata     responsesMetadata        `json:"metadata,omitempty"`
-	Reasoning    map[string]interface{}   `json:"reasoning,omitempty"`
+	Model        string             `json:"model"`
+	Input        []orderedItem      `json:"input"`
+	Instructions string             `json:"instructions,omitempty"`
+	Tools        []responsesTool    `json:"tools,omitempty"`
+	Stream       bool               `json:"stream"`
+	Origin       string             `json:"origin"`
+	ProfileArn   string             `json:"profileArn,omitempty"`
+	Metadata     responsesMetadata  `json:"metadata,omitempty"`
+	Reasoning    map[string]interface{} `json:"reasoning,omitempty"`
 }
 
 type responsesUsage struct {
@@ -221,8 +222,8 @@ func buildResponsesRequest(payload *KiroPayload) *responsesRequest {
 }
 
 // buildResponsesInput flattens history + current message into input items.
-func buildResponsesInput(payload *KiroPayload) []map[string]interface{} {
-	items := make([]map[string]interface{}, 0, len(payload.ConversationState.History)+1)
+func buildResponsesInput(payload *KiroPayload) []orderedItem {
+	items := make([]orderedItem, 0, len(payload.ConversationState.History)+1)
 	for _, h := range payload.ConversationState.History {
 		items = append(items, responsesItemsForHistory(h)...)
 	}
@@ -231,7 +232,7 @@ func buildResponsesInput(payload *KiroPayload) []map[string]interface{} {
 	return items
 }
 
-func responsesItemsForHistory(h KiroHistoryMessage) []map[string]interface{} {
+func responsesItemsForHistory(h KiroHistoryMessage) []orderedItem {
 	if h.UserInputMessage != nil {
 		return responsesItemsForUser(*h.UserInputMessage)
 	}
@@ -241,8 +242,8 @@ func responsesItemsForHistory(h KiroHistoryMessage) []map[string]interface{} {
 	return nil
 }
 
-func responsesItemsForUser(m KiroUserInputMessage) []map[string]interface{} {
-	items := make([]map[string]interface{}, 0, 2)
+func responsesItemsForUser(m KiroUserInputMessage) []orderedItem {
+	items := make([]orderedItem, 0, 2)
 
 	// Tool results come first, exactly like the IDE: one function_call_output
 	// per toolUseId.
@@ -252,7 +253,7 @@ func responsesItemsForUser(m KiroUserInputMessage) []map[string]interface{} {
 			for _, c := range tr.Content {
 				parts = append(parts, c.Text)
 			}
-			items = append(items, map[string]interface{}{
+			items = append(items, orderedItem{
 				"type":    "function_call_output",
 				"call_id": tr.ToolUseID,
 				"output":  strings.Join(parts, "\n"),
@@ -264,7 +265,7 @@ func responsesItemsForUser(m KiroUserInputMessage) []map[string]interface{} {
 	hasMedia := len(m.Images) > 0 || len(m.Documents) > 0
 	if !hasMedia {
 		if strings.TrimSpace(content) != "" {
-			items = append(items, map[string]interface{}{"role": "user", "content": content})
+			items = append(items, orderedItem{"role": "user", "content": content})
 		}
 		return items
 	}
@@ -294,22 +295,70 @@ func responsesItemsForUser(m KiroUserInputMessage) []map[string]interface{} {
 		})
 	}
 	if len(parts) > 0 {
-		items = append(items, map[string]interface{}{"role": "user", "content": parts})
+		items = append(items, orderedItem{"role": "user", "content": parts})
 	}
 	return items
 }
 
-func responsesItemsForAssistant(m KiroAssistantResponseMessage) []map[string]interface{} {
-	items := make([]map[string]interface{}, 0, len(m.ToolUses)+1)
+// orderedItem is an input item that reads as a map but serializes its keys in
+// a fixed order. encoding/json writes a plain map's keys alphabetically
+// (content before role), where the official client writes role first.
+type orderedItem map[string]interface{}
+
+// orderedKeys lists the keys of each input item in the official client's
+// order; keys not listed follow in sorted order.
+var orderedKeys = []string{"role", "content", "type", "call_id", "name", "arguments", "output"}
+
+func (it orderedItem) MarshalJSON() ([]byte, error) {
+	var b bytes.Buffer
+	b.WriteByte('{')
+	first := true
+	write := func(k string) {
+		v, ok := it[k]
+		if !ok {
+			return
+		}
+		if !first {
+			b.WriteByte(',')
+		}
+		first = false
+		kb, _ := json.Marshal(k)
+		vb, err := json.Marshal(v)
+		if err != nil {
+			return
+		}
+		b.Write(kb)
+		b.WriteByte(':')
+		b.Write(vb)
+	}
+	for _, k := range orderedKeys {
+		write(k)
+	}
+	rest := make([]string, 0, len(it))
+	for k := range it {
+		if !slices.Contains(orderedKeys, k) {
+			rest = append(rest, k)
+		}
+	}
+	sort.Strings(rest)
+	for _, k := range rest {
+		write(k)
+	}
+	b.WriteByte('}')
+	return b.Bytes(), nil
+}
+
+func responsesItemsForAssistant(m KiroAssistantResponseMessage) []orderedItem {
+	items := make([]orderedItem, 0, len(m.ToolUses)+1)
 	if strings.TrimSpace(m.Content) != "" {
-		items = append(items, map[string]interface{}{"role": "assistant", "content": m.Content})
+		items = append(items, orderedItem{"role": "assistant", "content": m.Content})
 	}
 	for _, tu := range m.ToolUses {
 		args, err := json.Marshal(tu.Input)
 		if err != nil {
 			args = []byte("{}")
 		}
-		items = append(items, map[string]interface{}{
+		items = append(items, orderedItem{
 			"type":      "function_call",
 			"call_id":   tu.ToolUseID,
 			"name":      tu.Name,

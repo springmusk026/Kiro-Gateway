@@ -2,6 +2,27 @@
 
 ## Unreleased
 
+### Upstream
+- **Client identity matches Kiro CLI 3.14.0 on the wire** (live capture of a CLI session): the user agent is
+  `KiroCLI/3.14.0 KAS/0.66.182 os/<platform> md/appVersion-3.14.0 app/AmazonQ-For-CLI acp-client/kiro-cli`
+  for every login kind, with the real platform and OS release (no machine id); the AWS SDK user agents carry
+  the same tail and `os/<platform>#<release>`.
+- **Transport**: every Kiro call is HTTP/1.1 with `Connection: close`, as the official client sends it; HTTP/2
+  is no longer negotiated. TLS session resumption keeps the per-request handshake cheap.
+- **Control plane**: every login kind uses the CLI's AWS JSON 1.0 calls (`ListAvailableModels`,
+  `GetUsageLimits`, `GetFeatureConfiguration`) with the captured bodies and attempt counts; Builder ID and
+  IAM Identity Center accounts send their profile ARN in the body and no `TokenType` header.
+- **Usage refresh is demand-driven**. An account's usage is refreshed when it is used (at most every 4 hours,
+  `KIRO_USAGE_REFRESH_MINUTES` to change) or after 12 hours idle, instead of every 10-15 minutes around the
+  clock; the credits each response reports keep the routing estimate current in between.
+- `/v1/responses` input items use the official key order (`role` before `content`); the content is unchanged.
+- **Cache efficiency on Analytics** (`cacheEfficiency` in `GET /admin/api/analytics`): what Kiro's prompt cache
+  actually saved, per model, measured from the credits each request reports. For each model with at least 20
+  successful requests in the window: the credits of its cheapest tenth (prompt served from cache), median and
+  dearest tenth, the share of a typical request's credits the cache removed, the credits saved, and an estimate
+  of how many requests the cache served. Unlike the `cacheReadTokens` figures, which predict what a client's
+  cache markers would hit, these are outcomes; a model whose requests all cost the same reports no saving.
+
 ### Console
 - **Cost**: every request is priced at the model vendor's API list price (models.dev). Analytics shows list
   price, Kiro cost (credits × the credit price in Settings → Budgets & alerts, default $0.02) and the savings,

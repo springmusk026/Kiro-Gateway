@@ -23,7 +23,7 @@ func mustClaudeRequest(t *testing.T, body string) *ClaudeRequest {
 	return &req
 }
 
-func userContentParts(t *testing.T, items []map[string]interface{}) []map[string]interface{} {
+func userContentParts(t *testing.T, items []orderedItem) []map[string]interface{} {
 	t.Helper()
 	for i := len(items) - 1; i >= 0; i-- {
 		if items[i]["role"] == "user" {

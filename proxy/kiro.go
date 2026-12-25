@@ -153,14 +153,13 @@ func ResolveAccountProxyURL(account *config.Account) string {
 
 // buildKiroTransport constructs an HTTP Transport with optional outbound proxy support.
 //
-// Connections to Kiro are long-lived and reused: HTTP/2 multiplexes the
-// requests to one host over a connection, idle connections are kept for
-// 90 s (up to 20 per host over HTTP/1.1), and TLS sessions are cached so a
-// new connection resumes instead of doing a full handshake. Dial and TLS
-// handshake are bounded like http.DefaultTransport, and an HTTP/2
-// connection that goes silent is health-checked with a ping and dropped
-// when it does not answer, instead of holding requests until
-// ResponseHeaderTimeout.
+// The official client makes every Kiro call over HTTP/1.1 with
+// "Connection: close" and the server closes after each response (live
+// capture), so the gateway does the same: one connection per request, no
+// HTTP/2 and no keep-alive pool. That costs a TLS handshake per request,
+// which TLS session resumption makes cheap, and it is what a client that
+// serves one conversation at a time looks like from the server's side.
+// Dial and TLS handshake are bounded like http.DefaultTransport.
 func buildKiroTransport(proxyURL string) *http.Transport {
 	dialer := &net.Dialer{Timeout: 30 * time.Second, KeepAlive: 30 * time.Second}
 	t := &http.Transport{
@@ -179,17 +178,17 @@ func buildKiroTransport(proxyURL string) *http.Transport {
 		// "gzip" to every request. The chat streams are binary event streams
 		// that are not compressed anyway.
 		DisableCompression: true,
-		ForceAttemptHTTP2:  true,
-		HTTP2: &http.HTTP2Config{
-			SendPingTimeout: 30 * time.Second,
-			PingTimeout:     15 * time.Second,
-		},
+		// The official client never negotiates HTTP/2 (live capture: every
+		// request is HTTP/1.1, and neither client offered h2 in ALPN).
+		ForceAttemptHTTP2: false,
+		TLSNextProto:      map[string]func(string, *tls.Conn) http.RoundTripper{},
 	}
+	// Every Kiro request carries "Connection: close", as the official client's do;
+	// the server closes the connection after each response.
+	t.DisableKeepAlives = true
 	if proxyURL != "" {
 		if u, err := url.Parse(proxyURL); err == nil {
 			t.Proxy = http.ProxyURL(u)
-			// Proxied connections cannot negotiate HTTP/2.
-			t.ForceAttemptHTTP2 = false
 		}
 	} else {
 		t.Proxy = http.ProxyFromEnvironment

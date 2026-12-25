@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"github.com/springmusk026/Kiro-Gateway/config"
 	"net/http"
+	"runtime"
 	"strings"
 )
 
@@ -96,27 +97,35 @@ func accountBearerToken(account *config.Account) string {
 	return strings.TrimSpace(account.AccessToken)
 }
 
-// Identity of the official clients' raw /v1/responses requests. That path is a
+// Identity of the official client's raw /v1/responses requests. That path is a
 // plain HTTPS call (no AWS SDK), so it carries only the host application's own
 // user agent: no aws-sdk-js prefix and no x-amz-user-agent.
+//
+// The versions are the ones Kiro CLI sends on the wire (live capture of a
+// Kiro CLI session: launcher version in KiroCLI/ and md/appVersion-, agent
+// version in KAS/).
 const (
-	kiroCLIVersion = "3.6.0"
-	kiroKASVersion = "0.66.127"
+	kiroCLIVersion = "3.14.0"
+	kiroKASVersion = "0.66.182"
 )
 
 // responsesUserAgent is the User-Agent for the raw /v1/responses transport.
-// OAuth accounts present the Kiro IDE (origin AI_EDITOR), whose agent sends its
-// legacy custom UA, KiroIDE-<version>-<machineId>. API-key accounts are a Kiro
-// CLI feature and present the CLI (origin KIRO_CLI).
+// The official client presents the CLI (origin KIRO_CLI) for every login
+// kind: API key and Builder ID / IAM Identity Center / external IdP alike.
 func responsesUserAgent(account *config.Account) string {
-	if config.IsAPIKeyAccount(account) {
-		return kiroCLICustomUA()
+	return kiroCLICustomUA()
+}
+
+// kiroUAPlatform is the os/ token of the CLI user agent: Node's process.platform.
+func kiroUAPlatform() string {
+	switch runtime.GOOS {
+	case "windows":
+		return "win32"
+	case "darwin":
+		return "darwin"
+	default:
+		return "linux"
 	}
-	ua := "KiroIDE-" + config.GetKiroClientConfig().KiroVersion
-	if account != nil && account.MachineId != "" {
-		ua += "-" + account.MachineId
-	}
-	return ua
 }
 
 // responsesTokenType is the TokenType header the official raw path sends:
@@ -138,12 +147,13 @@ func responsesTokenType(account *config.Account) string {
 }
 
 // kiroCLICustomUA is the Kiro CLI host's custom user agent as observed on the
-// wire (interactive session).
+// wire (Kiro CLI session, Builder ID and API key): the client, the agent
+// version, the platform, the app version, the app id and the ACP client tag.
 func kiroCLICustomUA() string {
-	return fmt.Sprintf("KiroCLI/%s KAS/%s os/linux md/appVersion-%s app/AmazonQ-For-CLI acp-client/kiro-cli", kiroCLIVersion, kiroKASVersion, kiroCLIVersion)
+	return fmt.Sprintf("KiroCLI/%s KAS/%s os/%s md/appVersion-%s app/AmazonQ-For-CLI acp-client/kiro-cli", kiroCLIVersion, kiroKASVersion, kiroUAPlatform(), kiroCLIVersion)
 }
 
-// kasNodeVersion is the Node runtime bundled with Kiro CLI 3.5.0.
+// kasNodeVersion is the Node runtime bundled with Kiro CLI.
 const kasNodeVersion = "22.23.4"
 
 // kiroCLISmithyUserAgents returns the User-Agent / x-amz-user-agent pair the
@@ -163,12 +173,21 @@ func kiroCLISDKUserAgents(api, mode string, dashTail bool) (userAgent, amzUserAg
 		base, client, _ := strings.Cut(tail, " acp-client/")
 		tail = strings.ReplaceAll(base, " ", "-") + " acp-client/" + client
 	}
-	osTok := "linux"
-	if v := strings.TrimSpace(config.GetKiroClientConfig().SystemVersion); strings.HasPrefix(v, "linux#") {
-		osTok = v
-	}
+	osTok := kiroSDKOSToken()
 	return fmt.Sprintf("aws-sdk-js/1.0.0 ua/2.1 os/%s lang/js md/nodejs#%s api/%s#1.0.0 %s %s", osTok, kasNodeVersion, api, mode, tail),
 		"aws-sdk-js/1.0.0 " + tail
+}
+
+// kiroSDKOSToken is the os/ section of the AWS SDK user agent: Node's
+// os.platform() and os.release(), joined with "#" (os/win32#10.0.26300 on the
+// wire). A configured systemVersion of the real platform wins so an operator
+// can pin one value across a fleet.
+func kiroSDKOSToken() string {
+	platform := kiroUAPlatform()
+	if v := strings.TrimSpace(config.GetKiroClientConfig().SystemVersion); strings.HasPrefix(v, platform+"#") {
+		return v
+	}
+	return platform + "#" + kiroOSRelease()
 }
 
 // setKiroCLIRuntimeHeaders applies the header set Kiro CLI 3.5.0's agent sends

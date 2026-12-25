@@ -66,9 +66,11 @@ with a hash when they exceed Kiro's limit (and restored in responses), and no cl
    hour of inactivity. Optional API-key affinity pins each key to one account.
 3. Otherwise accounts are used in rotation, preferring **usage headroom**: accounts at or above the usage
    threshold (default 97 % of their limit) are a last resort, and lower usage bands win over higher ones
-   (`pool/usage_routing.go`). Usage comes from Kiro's usage API, refreshed per account every 10–15 minutes
-   in the background and after quota errors (`proxy/usage_refresh.go`), plus a local estimate of the
-   credits spent since. A bound conversation moves once its account crosses the threshold. An optional
+   (`pool/usage_routing.go`). Usage comes from Kiro's usage API and from a local estimate of the
+   credits spent since: the estimate keeps a band moving between refreshes, so an account's figure is
+   only refreshed when the account is in use (at most every 4 hours, `KIRO_USAGE_REFRESH_MINUTES`) or
+   after 12 hours idle, and after quota errors (`proxy/usage_refresh.go`) — a real client asks once
+   per session, not on a schedule. A bound conversation moves once its account crosses the threshold. An optional
    per-account concurrency limit queues extra requests.
 
 ## Retries and account health

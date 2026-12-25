@@ -254,18 +254,21 @@ func TestRefreshAccountInfoDoesNotDisableBuilderIDWhenProfileLookupUnsupported(t
 	var profileCalls, usageCalls int32
 	kiroRestHttpStore.Store(&http.Client{
 		Transport: roundTripFunc(func(req *http.Request) (*http.Response, error) {
-			switch req.URL.Path {
-			case "/ListAvailableProfiles":
+			switch {
+			case req.URL.Path == "/ListAvailableProfiles":
 				atomic.AddInt32(&profileCalls, 1)
 				return &http.Response{
 					StatusCode: http.StatusForbidden,
 					Body:       io.NopCloser(strings.NewReader(`{"message":"AWS Builder ID is not supported for this operation.","reason":null}`)),
 					Header:     make(http.Header),
 				}, nil
-			case "/getUsageLimits":
+			case req.URL.Path == "/" && req.Header.Get("X-Amz-Target") == "KiroControlPlaneBearerService.GetUsageLimits":
 				atomic.AddInt32(&usageCalls, 1)
-				if strings.Contains(req.URL.RawQuery, "profileArn=") {
-					t.Fatalf("expected Builder ID usage refresh to continue without profileArn, got query %q", req.URL.RawQuery)
+				// The official client's form: AWS JSON 1.0, no profile ARN for
+				// a Builder ID account that has none.
+				body, _ := io.ReadAll(req.Body)
+				if strings.Contains(string(body), "profileArn") {
+					t.Fatalf("expected Builder ID usage refresh to continue without profileArn, got body %q", body)
 				}
 				return &http.Response{
 					StatusCode: http.StatusOK,
@@ -284,8 +287,10 @@ func TestRefreshAccountInfoDoesNotDisableBuilderIDWhenProfileLookupUnsupported(t
 	if _, err := RefreshAccountInfo(&requestAccount); err != nil {
 		t.Fatalf("expected refresh to continue without profile ARN, got %v", err)
 	}
-	if got := atomic.LoadInt32(&profileCalls); got != 1 {
-		t.Fatalf("expected one profile lookup, got %d", got)
+	// The CLI's usage call carries the profile ARN in its body and works
+	// without one, so a refresh no longer depends on the profile lookup.
+	if got := atomic.LoadInt32(&profileCalls); got != 0 {
+		t.Fatalf("expected no profile lookup during a usage refresh, got %d", got)
 	}
 	if got := atomic.LoadInt32(&usageCalls); got != 1 {
 		t.Fatalf("expected one usage request, got %d", got)

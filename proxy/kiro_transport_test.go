@@ -2,22 +2,28 @@ package proxy
 
 import (
 	"net/http"
+	"net/http/httptest"
 	"testing"
 )
 
-func TestKiroTransportReusesConnections(t *testing.T) {
+func TestKiroTransportMatchesOfficialClientFraming(t *testing.T) {
 	tr := buildKiroTransport("")
-	if !tr.ForceAttemptHTTP2 || tr.MaxIdleConnsPerHost < 20 || tr.IdleConnTimeout <= 0 {
-		t.Fatalf("connection reuse settings: h2=%v perHost=%d idle=%s", tr.ForceAttemptHTTP2, tr.MaxIdleConnsPerHost, tr.IdleConnTimeout)
+	// Live capture: every Kiro request from the official client is HTTP/1.1
+	// with "Connection: close", and the server closes after each response.
+	if !tr.DisableKeepAlives {
+		t.Fatal("Kiro connections must not be kept alive: the official client sends Connection: close")
+	}
+	if tr.ForceAttemptHTTP2 || len(tr.TLSNextProto) != 0 {
+		t.Fatalf("HTTP/2 must not be negotiated: force=%v nextProtos=%v", tr.ForceAttemptHTTP2, tr.TLSNextProto)
+	}
+	if !tr.DisableCompression {
+		t.Fatal("the official client sends no Accept-Encoding")
 	}
 	if tr.TLSClientConfig == nil || tr.TLSClientConfig.ClientSessionCache == nil {
-		t.Fatal("TLS sessions must be cached for resumption")
+		t.Fatal("TLS sessions must be cached so each new connection resumes instead of a full handshake")
 	}
 	if tr.DialContext == nil || tr.TLSHandshakeTimeout <= 0 || tr.ResponseHeaderTimeout <= 0 {
 		t.Fatal("dial, handshake and response-header waits must be bounded")
-	}
-	if tr.HTTP2 == nil || tr.HTTP2.SendPingTimeout <= 0 {
-		t.Fatal("silent HTTP/2 connections must be health-checked")
 	}
 
 	InitKiroHttpClient("")
@@ -29,5 +35,24 @@ func TestKiroTransportReusesConnections(t *testing.T) {
 	a, b := GetClientForProxy(proxy), GetRestClientForProxy(proxy)
 	if a.Transport.(*http.Transport) != b.Transport.(*http.Transport) {
 		t.Fatal("per-proxy clients should share one transport")
+	}
+}
+
+// The request the server sees must carry "Connection: close" on the wire.
+func TestKiroRequestsSendConnectionClose(t *testing.T) {
+	seen := make(chan string, 1)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		seen <- r.Header.Get("Connection")
+	}))
+	defer srv.Close()
+	tr := buildKiroTransport("")
+	tr.Proxy = nil
+	resp, err := (&http.Client{Transport: tr}).Post(srv.URL, "application/json", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if got := <-seen; got != "close" {
+		t.Fatalf("Connection = %q, want close", got)
 	}
 }

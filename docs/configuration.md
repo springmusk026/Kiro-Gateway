@@ -119,8 +119,10 @@ log records the fallback model.
 
 ### Usage-aware routing
 
-Accounts report their usage for the current period (refreshed in the background every 10–15 minutes per
-account, and soon after a quota error). Routing prefers accounts with headroom: an account at or above the
+Accounts report their usage for the current period. The gateway keeps a running estimate from the credits
+each response reports and refreshes the figure from Kiro only when an account is in use (at most every 4
+hours, `KIRO_USAGE_REFRESH_MINUTES` to change) or after 12 hours idle, and soon after a quota error.
+Routing prefers accounts with headroom: an account at or above the
 threshold (default 97 % of its limit) is used only when no other account is available, and among the rest
 accounts in a lower usage band (10 points wide) win, with rotation inside a band. A conversation stays on
 its account until that account crosses the threshold. Active trial credits count towards usage and limit.
@@ -234,6 +236,14 @@ are batch-inserted by a background writer; if the database is slow or down, reco
 - The **Analytics** page aggregates the same history (24 h – 90 d, filterable by model, account, API key and
   endpoint; `GET /admin/api/analytics`). Aggregation runs in PostgreSQL, a few queries at a time, so it never
   competes with the request recorder.
+- **Cache efficiency** (`cacheEfficiency` in the analytics report) is what Kiro's server-side prompt cache
+  actually saved, per model, measured from the credits each request reports: a prompt served from cache is
+  billed at a fraction of its price, so a model's cheapest requests are its cached ones. Each row gives the
+  credits of the cheapest tenth (cached), the median and the dearest tenth (cold), the share of a typical
+  request's credits the cache removed (`savingsShare`), the credits saved and an estimate of the requests the
+  cache served. Models with fewer than 20 successful requests in the window are left out. The
+  `cacheReadTokens` / `cacheWriteTokens` figures are different: they are the gateway's prediction of what a
+  client's `cache_control` markers would hit, not an outcome.
 - The **Request logs** page filters by status, endpoint, model, account, key and free text, and shows each
   request's timing, routing, usage and bodies. Without a database the page shows the in-memory log.
 - **Conversations**: each request records the conversation id it was sent to Kiro under (`sess_…`, stable

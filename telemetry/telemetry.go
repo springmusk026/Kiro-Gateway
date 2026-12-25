@@ -300,10 +300,98 @@ type AnalyticsReport struct {
 	Errors     []AnalyticsError            `json:"errors"`
 	Heatmap    []AnalyticsHeatCell         `json:"heatmap"`
 	Slowest    []AnalyticsSlow             `json:"slowest"`
+	// CacheEfficiency is what Kiro's prompt cache actually saved, per model,
+	// measured from the credits each request reports (see AnalyticsCacheRow).
+	CacheEfficiency []AnalyticsCacheRow `json:"cacheEfficiency"`
 	// Set by the API layer: the price of a Kiro credit and the list-price
 	// catalogue the costUsd figures come from.
 	CreditPriceUSD float64     `json:"creditPriceUsd"`
 	Pricing        interface{} `json:"pricing,omitempty"`
+}
+
+// AnalyticsCacheRow is the measured effect of Kiro's server-side prompt
+// cache on one model's traffic.
+//
+// The cacheRead/cacheWrite token figures elsewhere in the report are the
+// gateway's own prediction of what a client's cache markers would hit. This
+// row is the outcome: Kiro bills a prompt served from cache at a fraction of
+// its uncached price, so within one model the cheap requests are the cached
+// ones.
+//
+// Credits are only comparable within one model (each has its own rate
+// multiplier), so every model is compared with itself. Its cheapest tenth
+// (creditsAtP10) stands for the cached price and its dearest tenth
+// (creditsAtP90) for the cold one. No median is used: on a distribution that
+// is half one price and half another a continuous percentile interpolates a
+// value no request actually paid.
+//
+// The figures, all counted or summed rather than extrapolated:
+//
+//	savingsShare   (p90 - p10) / p90   the share of a cold request's credits
+//	                                   the cache removes; 0 when the cheapest
+//	                                   and dearest tenths cost the same
+//	cachedRequests count(credits <= p10)   the requests that paid the cached
+//	                                   price: the cache hits
+//	cachedCredits  sum(p90 - credits)   the most the cache saved, each
+//	                                   request counted at the gap between its
+//	                                   price and the cold price, floored at 0
+//	fullPriceCredits requests × p90     what the window would have cost if
+//	                                   every request had been cold
+//
+// This understates the cache's effect on the prompt itself, because a
+// request's credits also cover its output, which is never cached and is part
+// of p10. Empty requests are excluded; a model with fewer than 20 successful
+// requests in the window is left out, as its tenths would not be meaningful.
+type AnalyticsCacheRow struct {
+	Model            string  `json:"model"`
+	Requests         int64   `json:"requests"`          // successful, credited requests
+	Credits          float64 `json:"credits"`           // spent by the model in the window
+	CreditsAtP10     float64 `json:"creditsAtP10"`      // the cheapest tenth: the cached price
+	CreditsAtP50     float64 `json:"creditsAtP50"`      // the median request, as PostgreSQL interpolates it
+	CreditsAtP90     float64 `json:"creditsAtP90"`      // the dearest tenth: the cold price
+	SavingsShare     float64 `json:"savingsShare"`      // 0..1, the share of a cold request's credits the cache removes
+	CachedCredits    float64 `json:"cachedCredits"`     // the most the cache saved in the window
+	CachedRequests   float64 `json:"cachedRequests"`    // requests that paid the cached price
+	FullPriceCredits float64 `json:"fullPriceCredits"`  // what the window would have cost with no cache
+
+	// Measured by the database (SetMeasured) before Finish.
+	savedBelowCold float64 // sum(p90 - credits), each term floored at 0
+	atCachedPrice  int64   // count(credits <= p10)
+}
+
+// SetMeasured records what the database summed and counted for the model;
+// call it before Finish.
+func (c *AnalyticsCacheRow) SetMeasured(savedBelowCold float64, atCachedPrice int64) {
+	c.savedBelowCold, c.atCachedPrice = savedBelowCold, atCachedPrice
+}
+
+// Finish derives a cache row's figures from what the database measured.
+func (c *AnalyticsCacheRow) Finish() {
+	c.SavingsShare, c.CachedCredits, c.CachedRequests, c.FullPriceCredits = 0, 0, 0, 0
+	if c.Requests <= 0 {
+		return
+	}
+	// A cache can only lower a price: when the cheapest and dearest tenths
+	// cost the same there is no cache effect to report, and no request can
+	// be called a cache hit (every request would otherwise match the "cached"
+	// price, which is simply the only price there is).
+	if c.CreditsAtP90 > 0 && c.CreditsAtP10 < c.CreditsAtP90 {
+		c.SavingsShare = (c.CreditsAtP90 - c.CreditsAtP10) / c.CreditsAtP90
+		if c.SavingsShare > 1 {
+			c.SavingsShare = 1
+		}
+		c.CachedRequests = float64(c.atCachedPrice)
+		if c.CachedRequests > float64(c.Requests) {
+			c.CachedRequests = float64(c.Requests)
+		}
+	}
+	// The most the cache saved: what each request paid below the cold price.
+	// The database floors each term at zero, so this is never negative.
+	c.CachedCredits = c.savedBelowCold
+	if c.CachedCredits < 0 {
+		c.CachedCredits = 0
+	}
+	c.FullPriceCredits = float64(c.Requests) * c.CreditsAtP90
 }
 
 // AnalyticsReader is implemented by backends that can aggregate history.

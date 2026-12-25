@@ -150,10 +150,15 @@ func kiroProfileRegionCandidates(account *config.Account) []string {
 
 // GetUsageLimits 获取账户使用量和订阅信息
 func GetUsageLimits(account *config.Account) (*UsageLimitsResponse, error) {
-	// API-key accounts present the Kiro CLI and use its control-plane call.
-	if config.IsAPIKeyAccount(account) {
-		return getUsageLimitsCLI(account)
-	}
+	// Every login kind asks the control plane the way the CLI does (live
+	// capture: KiroControlPlaneBearerService.GetUsageLimits as AWS JSON 1.0
+	// on management.{region}.kiro.dev, with the profile ARN in the body).
+	return getUsageLimitsCLI(account)
+}
+
+// legacyGetUsageLimits is the IDE-era REST form, kept for accounts whose
+// control-plane call is rejected in the AWS JSON form.
+func legacyGetUsageLimits(account *config.Account) (*UsageLimitsResponse, error) {
 	if err := ensureRestProfileArn(account); err != nil {
 		return nil, fmt.Errorf("resolve profileArn: %w", err)
 	}
@@ -220,10 +225,14 @@ func GetUserInfo(account *config.Account) (*UserInfoResponse, error) {
 
 // ListAvailableModels 获取可用模型列表
 func ListAvailableModels(account *config.Account) ([]ModelInfo, error) {
-	// API-key accounts present the Kiro CLI and use its control-plane call.
-	if config.IsAPIKeyAccount(account) {
-		return listAvailableModelsCLI(account)
-	}
+	// Every login kind asks the control plane the way the CLI does (live
+	// capture: KiroControlPlaneBearerService.ListAvailableModels as AWS JSON
+	// 1.0 on management.{region}.kiro.dev).
+	return listAvailableModelsCLI(account)
+}
+
+// legacyListAvailableModels is the IDE-era REST form.
+func legacyListAvailableModels(account *config.Account) ([]ModelInfo, error) {
 	if err := ensureRestProfileArn(account); err != nil {
 		return nil, fmt.Errorf("resolve profileArn: %w", err)
 	}

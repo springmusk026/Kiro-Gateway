@@ -121,6 +121,11 @@ func (r *Recorder) Analytics(ctx context.Context, q telemetry.AnalyticsQuery) (*
 		rep.Slowest = s
 		return err
 	})
+	g.Go(func() error {
+		c, err := r.analyticsCacheEfficiency(gctx, cur)
+		rep.CacheEfficiency = c
+		return err
+	})
 	groups := make(map[string]*[]telemetry.AnalyticsGroup, len(analyticsDimensions))
 	for name := range analyticsDimensions {
 		out := &[]telemetry.AnalyticsGroup{}
@@ -280,6 +285,57 @@ func (r *Recorder) analyticsSlowest(ctx context.Context, w analyticsWhere) ([]te
 			return nil, err
 		}
 		out = append(out, s)
+	}
+	return out, rows.Err()
+}
+
+// cacheMinRequests is the least number of successful, credited requests a
+// model needs in the window for its credit percentiles to mean anything.
+const cacheMinRequests = 20
+
+// analyticsCacheEfficiency measures the prompt cache's effect per model from
+// the credits successful requests report. Kiro bills a prompt served from
+// cache at a fraction of its uncached price, so within one model the cheap
+// requests are the cached ones.
+//
+// One pass per model yields its cheapest and dearest tenths; a second pass
+// sums what each request paid below the cold price (floored at zero) and
+// counts the requests that paid the cached price. No median is used, because
+// a continuous percentile interpolates one on a split distribution. The
+// derived figures are computed in telemetry.AnalyticsCacheRow.Finish.
+func (r *Recorder) analyticsCacheEfficiency(ctx context.Context, w analyticsWhere) ([]telemetry.AnalyticsCacheRow, error) {
+	rows, err := r.db.Pool.Query(ctx, `WITH credited AS (
+		SELECT model, credits FROM kiro_request_logs
+		WHERE `+w.sql+` AND status = 'success' AND credits > 0 AND model <> ''
+	), pct AS (
+		SELECT model,
+			percentile_cont(0.1) WITHIN GROUP (ORDER BY credits) AS p10,
+			percentile_cont(0.5) WITHIN GROUP (ORDER BY credits) AS p50,
+			percentile_cont(0.9) WITHIN GROUP (ORDER BY credits) AS p90
+		FROM credited GROUP BY model HAVING count(*) >= `+fmt.Sprint(cacheMinRequests)+`
+	)
+	SELECT c.model, count(*), sum(c.credits), pct.p10, pct.p50, pct.p90,
+		COALESCE(sum(GREATEST(pct.p90 - c.credits, 0)), 0),
+		count(*) FILTER (WHERE c.credits <= pct.p10)
+	FROM credited c JOIN pct ON pct.model = c.model
+	GROUP BY c.model, pct.p10, pct.p50, pct.p90
+	ORDER BY sum(c.credits) DESC`, w.args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []telemetry.AnalyticsCacheRow{}
+	for rows.Next() {
+		var c telemetry.AnalyticsCacheRow
+		var savedBelowCold float64
+		var atCachedPrice int64
+		if err := rows.Scan(&c.Model, &c.Requests, &c.Credits, &c.CreditsAtP10, &c.CreditsAtP50, &c.CreditsAtP90,
+			&savedBelowCold, &atCachedPrice); err != nil {
+			return nil, err
+		}
+		c.SetMeasured(savedBelowCold, atCachedPrice)
+		c.Finish()
+		out = append(out, c)
 	}
 	return out, rows.Err()
 }
