@@ -1,0 +1,1 @@
+import{S as e}from"./createLucideIcon-BT5Jbqx8.js";import{n as t,r as n}from"./useMatch-BDhn6UzM.js";function r(r){let i=e({warn:r?.router===void 0}),a=r?.router||i;return n(a.stores.__store,t(r,a))}export{r as t};
