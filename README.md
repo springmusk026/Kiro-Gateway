@@ -19,7 +19,7 @@ English · [中文](README_CN.md) · [Tiếng Việt](README_VI.md)
 
 <br />
 
-<img src="docs/images/overview.png" alt="Kiro Gateway overview dashboard" width="100%" />
+<img src="docs/images/overview.png" alt="Kiro Gateway overview: the state of the account pool and the day's requests" width="100%" />
 
 </div>
 
@@ -79,20 +79,20 @@ with you on it.
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/images/analytics.png" alt="Analytics" /><br /><b>Analytics</b> — requests, success rate, credits, tokens, cache share and latency, with trends and breakdowns.</td>
-    <td width="50%"><img src="docs/images/accounts.png" alt="Accounts" /><br /><b>Accounts</b> — health, quota and credits left for every account in the pool.</td>
+    <td width="50%" valign="top"><img src="docs/images/analytics.png" alt="Analytics" /><br /><b>Analytics</b> — requests, success rate, tokens, and what your usage costs on Kiro against API list prices. Pick a figure to see its trend.</td>
+    <td width="50%" valign="top"><img src="docs/images/accounts.png" alt="Accounts" /><br /><b>Accounts</b> — credits left across the pool, and the accounts that need attention with the fix beside them.</td>
   </tr>
   <tr>
-    <td><img src="docs/images/playground.png" alt="Playground" /><br /><b>Playground</b> — try any model with streaming and visible reasoning, then copy the request as cURL.</td>
-    <td><img src="docs/images/keys.png" alt="API keys" /><br /><b>API & Keys</b> — ready-to-paste setup for each tool, and keys with limits and restrictions.</td>
+    <td valign="top"><img src="docs/images/playground.png" alt="Playground" /><br /><b>Playground</b> — try any model with streaming and visible reasoning, then copy the request as cURL.</td>
+    <td valign="top"><img src="docs/images/keys.png" alt="API and Keys" /><br /><b>API & Keys</b> — one key per person or tool, each with its own limits, and a ready-to-paste setup for every client.</td>
   </tr>
   <tr>
-    <td><img src="docs/images/logs.png" alt="Request logs" /><br /><b>Request logs</b> — every request with timing, routing, usage and (optionally) bodies.</td>
-    <td><img src="docs/images/models.png" alt="Models" /><br /><b>Models</b> — the live catalogue, aliases, fallbacks and thinking behaviour.</td>
+    <td valign="top"><img src="docs/images/logs.png" alt="Request logs" /><br /><b>Request logs</b> — find any request, see its timing, routing and cost, and follow the whole conversation.</td>
+    <td valign="top"><img src="docs/images/models.png" alt="Models" /><br /><b>Models</b> — context, prices and credit rate side by side, plus aliases, fallbacks and thinking.</td>
   </tr>
   <tr>
-    <td><img src="docs/images/analytics-dark.png" alt="Dark mode" /><br /><b>Dark mode</b> — every page, in light and dark.</td>
-    <td><img src="docs/images/settings.png" alt="Settings" /><br /><b>Settings</b> — routing, budgets and alerts, security, logging and storage.</td>
+    <td valign="top"><img src="docs/images/settings.png" alt="Settings" /><br /><b>Settings</b> — budgets and alerts, routing, security, logging and storage, one section at a time.</td>
+    <td valign="top"><img src="docs/images/analytics-dark.png" alt="Dark mode" /><br /><b>Dark mode</b> — every page, in light and dark.</td>
   </tr>
 </table>
 

@@ -63,16 +63,20 @@ Kiro 让这个网关变得没有必要，例如：
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/images/analytics.png" alt="分析" /><br /><b>分析</b> —— 请求量、成功率、额度、Token、缓存占比与延迟，含趋势与分布。</td>
-    <td width="50%"><img src="docs/images/accounts.png" alt="账号" /><br /><b>账号</b> —— 每个账号的健康状态、额度与剩余用量。</td>
+    <td width="50%" valign="top"><img src="docs/images/analytics.png" alt="分析" /><br /><b>分析</b> —— 请求量、成功率、Token，以及 Kiro 实际花费与 API 官方价格的对比。点选任一数字即可查看趋势。</td>
+    <td width="50%" valign="top"><img src="docs/images/accounts.png" alt="账号" /><br /><b>账号</b> —— 账号池剩余额度，以及需要处理的账号和对应的修复操作。</td>
   </tr>
   <tr>
-    <td><img src="docs/images/playground.png" alt="Playground" /><br /><b>Playground</b> —— 流式对话与可见推理，可复制为 cURL。</td>
-    <td><img src="docs/images/keys.png" alt="API Key" /><br /><b>API 与密钥</b> —— 各工具的即用配置，以及带限额与限制的密钥。</td>
+    <td valign="top"><img src="docs/images/playground.png" alt="Playground" /><br /><b>Playground</b> —— 流式对话与可见推理，可复制为 cURL。</td>
+    <td valign="top"><img src="docs/images/keys.png" alt="API 与密钥" /><br /><b>API 与密钥</b> —— 每人或每个工具一个密钥，各有限额，并提供各客户端的即用配置。</td>
   </tr>
   <tr>
-    <td><img src="docs/images/logs.png" alt="请求日志" /><br /><b>请求日志</b> —— 每个请求的耗时、路由、用量与（可选）请求体。</td>
-    <td><img src="docs/images/models.png" alt="模型" /><br /><b>模型</b> —— 实时模型目录、别名、回退与思考设置。</td>
+    <td valign="top"><img src="docs/images/logs.png" alt="请求日志" /><br /><b>请求日志</b> —— 查找任意请求，查看耗时、路由与费用，并跟踪整个会话。</td>
+    <td valign="top"><img src="docs/images/models.png" alt="模型" /><br /><b>模型</b> —— 上下文、价格与额度倍率一目了然，另有别名、回退与思考设置。</td>
+  </tr>
+  <tr>
+    <td valign="top"><img src="docs/images/settings.png" alt="设置" /><br /><b>设置</b> —— 预算与告警、路由、安全、日志与存储，分区管理。</td>
+    <td valign="top"><img src="docs/images/analytics-dark.png" alt="深色模式" /><br /><b>深色模式</b> —— 所有页面均支持浅色与深色。</td>
   </tr>
 </table>
 

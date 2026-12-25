@@ -22,16 +22,30 @@
   dearest tenth, the share of a cold request's credits the cache removes, the credits saved, and how many
   requests paid the cached price. Unlike the `cacheReadTokens` figures, which predict what a client's cache
   markers would hit, these are outcomes; a model whose requests all cost the same reports no saving. The
-  Analytics page shows them as a **Prompt cache** card under the cost strip (credits saved, how much cheaper
+  Analytics page shows them as a **Prompt cache** card (credits saved, how much cheaper
   a cached request is, cache hits, and one row per model).
 
 ### Console
-- **A new visual system across the whole console.** Warm paper neutrals with a blue accent; solid ink
-  primary buttons (inverted to white in dark mode) so each screen has one clear action, with hairline
-  outline buttons for secondary actions; Geist for headings and large figures at medium weight; panels
-  without borders, sitting on a soft layered shadow; round icon controls; statuses on tinted pills.
-  Pages enter with a short ease-out rise and controls press on click. The login page's side panel is a
-  deep blue field. See `frontend/DESIGN.md`.
+- **The console is redesigned, page by page.** One visual system: warm neutrals, solid ink buttons for the main
+  action, a blue accent, Geist for headings and large figures, flat panels with hairlines, and one shape for
+  tabs, toggles and filters. The rules are in `frontend/DESIGN.md`.
+  - *Overview* opens with the state of the pool and the last 24 hours; the skyline behind it is drawn from the
+    gateway's own requests.
+  - *Analytics* opens with one panel whose figures (requests, success rate, cost, tokens) choose the chart.
+  - *Accounts* has one band for pool credits and filters, and offers the fix next to a problem account.
+  - *Models* is a table with aligned prices and a credit-rate scale; the Aliases tab shows the path of a request.
+  - *Playground* leads with the conversation, and keeps it while you visit another page.
+  - *API & Keys* puts the keys first and combines client setup in one place.
+  - *Request logs* has one toolbar, fits the screen, and keeps its tab, search and filters in the address.
+  - *Settings* shows one section at a time and offers Save only when something changed.
+  - Tables become lists on phones. ⌘K also finds settings sections and matches plain words.
+- Copy buttons work over plain HTTP, also inside dialogs, and say so when a copy fails. Before, the one-time API
+  key could be reported as copied when it was not.
+- Unsaved edits are not lost silently: leaving a page, closing an account or signing out asks first. After a
+  session ends, signing in returns to the page you were on.
+- Bulk delete and disable name the accounts they affect. The key dialog masks account emails like other pages.
+- Cancelled requests count neither as success nor as failure in Overview and Request logs, and suspended
+  accounts no longer count toward the pool's remaining credits.
 - **Cost**: every request is priced at the model vendor's API list price (models.dev). Analytics shows list
   price, Kiro cost (credits × the credit price in Settings → Budgets & alerts, default $0.02) and the savings,
   with a cost trend and a list-price column in the breakdown and its CSV. The Models catalog shows list

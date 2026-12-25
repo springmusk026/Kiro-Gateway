@@ -68,16 +68,20 @@ hoặc liên hệ người duy trì, chúng tôi sẽ cùng giải quyết.
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/images/analytics.png" alt="Phân tích" /><br /><b>Phân tích</b> — request, tỷ lệ thành công, credit, token, tỷ lệ cache và độ trễ, kèm xu hướng.</td>
-    <td width="50%"><img src="docs/images/accounts.png" alt="Tài khoản" /><br /><b>Tài khoản</b> — tình trạng, hạn mức và credit còn lại của từng tài khoản.</td>
+    <td width="50%" valign="top"><img src="docs/images/analytics.png" alt="Phân tích" /><br /><b>Phân tích</b> — request, tỷ lệ thành công, token, và chi phí thực trên Kiro so với giá niêm yết của API. Chọn một con số để xem xu hướng.</td>
+    <td width="50%" valign="top"><img src="docs/images/accounts.png" alt="Tài khoản" /><br /><b>Tài khoản</b> — credit còn lại của cả nhóm, và những tài khoản cần xử lý kèm cách khắc phục.</td>
   </tr>
   <tr>
-    <td><img src="docs/images/playground.png" alt="Playground" /><br /><b>Playground</b> — thử mô hình với streaming và phần suy luận hiển thị, sao chép dạng cURL.</td>
-    <td><img src="docs/images/keys.png" alt="API key" /><br /><b>API & Keys</b> — cấu hình sẵn cho từng công cụ, key với giới hạn và hạn chế.</td>
+    <td valign="top"><img src="docs/images/playground.png" alt="Playground" /><br /><b>Playground</b> — thử mô hình với streaming và phần suy luận hiển thị, sao chép dạng cURL.</td>
+    <td valign="top"><img src="docs/images/keys.png" alt="API và Keys" /><br /><b>API & Keys</b> — mỗi người hoặc công cụ một key với giới hạn riêng, kèm cấu hình sẵn cho từng ứng dụng.</td>
   </tr>
   <tr>
-    <td><img src="docs/images/logs.png" alt="Nhật ký request" /><br /><b>Nhật ký request</b> — thời gian, định tuyến, mức dùng và (tùy chọn) nội dung từng request.</td>
-    <td><img src="docs/images/models.png" alt="Mô hình" /><br /><b>Mô hình</b> — danh mục trực tiếp, bí danh, dự phòng và thinking.</td>
+    <td valign="top"><img src="docs/images/logs.png" alt="Nhật ký yêu cầu" /><br /><b>Nhật ký yêu cầu</b> — tìm bất kỳ request nào, xem thời gian, định tuyến, chi phí và theo dõi cả hội thoại.</td>
+    <td valign="top"><img src="docs/images/models.png" alt="Mô hình" /><br /><b>Mô hình</b> — ngữ cảnh, giá và hệ số credit cạnh nhau, cùng bí danh, dự phòng và thinking.</td>
+  </tr>
+  <tr>
+    <td valign="top"><img src="docs/images/settings.png" alt="Cài đặt" /><br /><b>Cài đặt</b> — ngân sách và cảnh báo, định tuyến, bảo mật, nhật ký và lưu trữ, theo từng mục.</td>
+    <td valign="top"><img src="docs/images/analytics-dark.png" alt="Giao diện tối" /><br /><b>Giao diện tối</b> — mọi trang đều có bản sáng và tối.</td>
   </tr>
 </table>
 
